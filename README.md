@@ -18,6 +18,8 @@ All six animations below are generated directly by the **exact same frozen check
 
 ## Highlights
 
+- **Full Technical Proposal & Architecture Dossier (100% Offline Self-Contained HTML):** [English Version](reports/scale_free_dcsvf_flowmppi_proposal.html) | [中文版 (Chinese Version)](reports/scale_free_dcsvf_flowmppi_proposal_zh.html) — includes complete Buckingham-$\Pi$ derivations, SVG neural architecture diagrams, all 5 publication figures at 300 DPI, and full benchmark tables.
+
 - **Exact Buckingham-$\Pi$ Scale Invariance ($<10^{-12}$ across 100× length / 450× speed):** Projects strictly ego-centric 2D range scans + known robot self-model into a **4×11×11 Dimensionless Control-Space Viability Field (DCSVF)** and a 30-$\mu$s **4×64 Dual-Scale Far-Field Polar Map** (`0–12 L` + `0–3 L` + radial/tangential obstacle speeds), modulated by **$\Pi$-FiLM** (`1.48M` parameters, `5.65 MB` FP32).
 - **Zero God's View & Multi-Simulator Ready:** Bundles lightweight, clean copies of both **IR-SIM** (`0.25–2.40 m` macro agile rovers) and **Zhou's `MagRobotNavGym`** (`3.0–9.75 mm` forward-only magnetic microrobots), plus pure-Python **BARN / DynaBARN** loaders (no 271 MB BARN world archive bundled) and a standalone **Synthetic 5-Submode Hard-DR** simulator.
 - **Verified Zero-Shot & Few-Shot Benchmarks (Pretrained `checkpoints/flow_meta_v4_s4.pt`):**
@@ -63,6 +65,7 @@ scale_free_navigation/
 ├── assets/
 │   ├── overview.png             # Triple-domain benchmark overview figure
 │   └── demo_*.gif               # 6 challenging static + dynamic demos across all 3 simulators
+├── reports/                     # 100% self-contained bilingual HTML technical reports (EN & ZH)
 └── tests/                       # Unit & multi-simulator integration tests (no BARN needed)
 ```
 
