@@ -1,0 +1,29 @@
+world:
+  width: 7
+  height: 5
+  step_time: 0.1
+  sample_time: 0.1
+  collision_mode: unobstructed
+  control_mode: auto
+
+robot:
+  - kinematics: {name: diff}
+    shape:
+      name: polygon
+      vertices: [[-0.3, -0.16], [0.3, -0.16], [0.3, 0.16], [-0.3, 0.16]]
+    state: [1.0, 2.5, 0.0]
+    goal: [5.0, 2.5, 0.0]
+    vel_min: [-0.9, -1.8]
+    vel_max: [0.9, 1.8]
+    sensors:
+      - type: lidar2d
+        range_min: 0.02
+        range_max: 3.6
+        angle_range: 6.283185307179586
+        number: 32
+        has_velocity: true
+
+obstacle:
+  - shape: {name: circle, radius: 0.37}
+    state: [3.05, 2.62, 0.0]
+    static: true

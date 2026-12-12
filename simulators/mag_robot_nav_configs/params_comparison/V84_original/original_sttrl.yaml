@@ -1,0 +1,5 @@
+base_config: common.yaml
+v84_original:
+  variant: original_sttrl
+experiment:
+  name: v84_original_sttrl

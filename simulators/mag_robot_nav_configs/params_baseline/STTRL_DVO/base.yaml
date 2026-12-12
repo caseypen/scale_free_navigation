@@ -1,0 +1,67 @@
+# Shared, static-scene STTRL-DVO experiment configuration.
+env:
+  verbose: false
+  max_episode_steps: 500
+  using_robot_frame: false
+  delay: 0.0
+  laser_max_ratio: 0.5
+  domain_rand: false
+  rand_scale: 0.01
+  cv_show: false
+  using_tro_vo: false
+  dvo_heading_mode: "smoothed"
+  dvo_smoothing_tolerance_deg: 10.0
+  env_seed_base: 0
+curriculum_learning:
+  stage_property: [[true, 10, 3000, false]]
+reward_coefficiency:
+  co_tracking_reward: 7.0
+  co_collision_reward: 1.0
+  co_guidance_reward: 2.0
+feature:
+  raw_ray_count: 360
+  clearance_max: 23.947817032963135
+training_param:
+  env_id: "custom/MagRobotNavSimEnv-v1"
+  algorithm: "ppo_multi"
+  architecture: "STTRL_DVO"
+  env_num: 8
+  time_steps: 3000000
+  save_freq: 300000
+  checkpoint_dir: "./checkpoint/STTRL_DVO"
+  tensorboard: "./tensorboard/STTRL_DVO"
+  num_eval_episodes: 100
+  device: "auto"
+  progress_interval: 8192
+network_param:
+  latent_dim_pi: 256
+  latent_dim_vf: 256
+  state_dim: 7
+  lidar_dim: 360
+  time_step: 3
+  time_step_horizon: 3
+  token_dim: 32
+  state_input_shape: 7
+  lidar_input_shape: 360
+  transformer_params: [[1, 64], [1, 64]]
+  using_causal: true
+rl_param:
+  using_lr_decay: false
+  learning_rate: 0.0003
+  n_steps: 4096
+  batch_size: 512
+  n_epochs: 8
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_range: 0.16
+  rl_seed: 1
+experiment:
+  name: "sttrl_dvo"
+  feature_mode: "baseline"
+  scene_regime: "static"
+  seed: 1
+  training_budget: 3000000
+  geometry:
+    robot_length: 6.0
+    robot_width: 3.0
+    safe_dist: 0.2

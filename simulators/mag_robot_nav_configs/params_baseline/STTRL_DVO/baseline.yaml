@@ -1,0 +1,10 @@
+base_config: base.yaml
+feature:
+  mode: "baseline"
+training_param:
+  checkpoint_dir: ./checkpoint/STTRL_DVO/baseline
+  tensorboard: ./tensorboard/STTRL_DVO/baseline
+experiment:
+  name: "sttrl_dvo_baseline"
+  feature_mode: "baseline"
+  

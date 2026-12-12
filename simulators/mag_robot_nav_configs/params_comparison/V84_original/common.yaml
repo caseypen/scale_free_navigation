@@ -1,0 +1,30 @@
+base_config: ../../params_baseline/STTRL_DVO/baseline.yaml
+v84_original:
+  schema_version: 3
+  variant: original_sttrl
+  control_dt_s: 0.2
+  wall_spacing_m: 0.0004
+  observer_substeps: 8
+  reward:
+    model: actuator_euler_v1
+    integration: replace_safety
+    weight: 1.0
+    parameters:
+      clearance: 0.0002
+      gamma: 3.0
+      velocity_reference: 0.002
+      distance_reference: 0.0004
+      length_epsilon: 0.00000001
+      continuous_weight: 2.5
+      intersample_weight: 1.0
+      prediction_substeps: 4
+      invalid_penalty: 10.0
+  certificate:
+    direction_count: 16
+    numerical_margin: 0.0000000001
+  backup:
+    model: braking_suffix_v1
+    clearance_m: 0.0002
+    steps: 16
+    substeps: 4
+    reserve_m: 0.00000001

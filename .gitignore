@@ -1,0 +1,27 @@
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+
+# External BARN/DynaBARN datasets (never commit!)
+data/
+third_party/
+
+# Training runs, replay buffers & temporary outputs
+runs/
+outputs/
+*.npz
+*.mp4
+*.gif
+!assets/*.gif
+
+# OS & editor junk
+.DS_Store
+.vscode/
+.idea/
+*.swp
