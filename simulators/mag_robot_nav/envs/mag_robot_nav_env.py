@@ -1606,7 +1606,12 @@ class MagRobotNavigationSimEnv(gym.Env):
     def close(self):
         if self.save_video:
             self.sim_video_writer.release()
-        cv2.destroyAllWindows()
+        # A headless OpenCV wheel has no window manager, even during cleanup.
+        if hasattr(cv2, "currentUIFramework"):
+            if cv2.currentUIFramework():
+                cv2.destroyAllWindows()
+        elif not any(line.split() == ["GUI:", "NONE"] for line in cv2.getBuildInformation().splitlines()):
+            cv2.destroyAllWindows()
         return super().close()
 
     # =========================================================================

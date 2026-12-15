@@ -15,6 +15,7 @@ of Modal-RC-BRMPPI:
 from dataclasses import dataclass
 import numpy as np
 
+from . import native
 from .dynamics import DimensionlessDrive
 from .geometry import PolygonFootprint
 from .representation import Observation
@@ -276,7 +277,7 @@ class ScaleFreeModalMPPI:
                 ramp * cfg.dyn_buffer_L + 0.08 * t_now * obs_speed + accel_inf + tube_term,
                 tube_term,
             )
-        ramp = min(1.0, t_now / 0.35)
+        ramp = np.minimum(1.0, t_now / 0.35)
         if obs_accel is not None:
             accel_inf = np.minimum(0.35, 0.25 * obs_accel * (t_now * t_now))
         else:
@@ -318,6 +319,7 @@ class ScaleFreeModalMPPI:
         seg_dt: float | np.ndarray | None = None,
         obs_accel: np.ndarray | None = None,
         obs_tube: np.ndarray | None = None,
+        guide_goal: np.ndarray | None = None,
     ) -> dict[str, np.ndarray]:
         """Vectorized dimensionless rollout + per-ray dynamic buffer + multi-backup terminal certification."""
         cfg = self.cfg
@@ -405,61 +407,70 @@ class ScaleFreeModalMPPI:
                         max_dyn_def = np.max(dyn_def, axis=-1)
                         br3_pen += max_dyn_def * max_dyn_def
 
-        for t in range(H):
-            u_t = controls[:, t, :]
-            dt_t = float(dt_sched[t])
-            n_sub = max(cfg.substeps, int(np.ceil(dt_t / 0.14)))
-            dt_sub = dt_t / n_sub
-            for s_i in range(n_sub):
-                state = drive.step(state, u_t, dt_sub)
-                elapsed += dt_sub
-                # Evaluate exact SDF at every substep for zero tunneling
-                check_clr(state, elapsed, weight_soft=(s_i == n_sub - 1))
-            if t == mid_idx:
-                mid_xy = state[:, :2].copy()
-            if waypoints is not None and len(waypoints) > 0:
-                # Distance to nearest waypoint along local path (optional BARN teacher guidance)
-                diff = state[:, None, :2] - waypoints[None, :, :]
-                wp_cost += np.min(np.linalg.norm(diff, axis=-1), axis=-1)
+        if (native.active() and fp.axis_aligned_box is not None and has_pts
+                and np.ndim(safety) == 0 and waypoints is None):
+            end_state, mid_xy, min_clr, clr_pen, br3_pen = native.rollout(
+                self, drive, fp, obs, controls, pts, vels, obs_speed, is_dyn,
+                dt_sched, obs_accel, obs_tube, min_v,
+            )
+        else:
+            for t in range(H):
+                u_t = controls[:, t, :]
+                dt_t = float(dt_sched[t])
+                n_sub = max(cfg.substeps, int(np.ceil(dt_t / 0.14)))
+                dt_sub = dt_t / n_sub
+                for s_i in range(n_sub):
+                    state = drive.step(state, u_t, dt_sub)
+                    elapsed += dt_sub
+                    # Evaluate exact SDF at every substep for zero tunneling
+                    check_clr(state, elapsed, weight_soft=(s_i == n_sub - 1))
+                if t == mid_idx:
+                    mid_xy = state[:, :2].copy()
+                if waypoints is not None and len(waypoints) > 0:
+                    # Distance to nearest waypoint along local path (optional BARN teacher guidance)
+                    diff = state[:, None, :2] - waypoints[None, :, :]
+                    wp_cost += np.min(np.linalg.norm(diff, axis=-1), axis=-1)
 
-        end_state = state.copy()
+            end_state = state.copy()
 
-        # Terminal multi-backup certification:
-        # - Static scenes: verify robot can safely brake to zero (0, 0).
-        # - Dynamic scenes (BR-V8.6): verify AT LEAST ONE escape policy (stop, swerve-L, swerve-R, [reverse])
-        #   survives, preventing false rejection of valid dynamic evasive trajectories!
-        t_brk, n_brk = self._brake_horizon(drive)
-        dt_brk = t_brk / n_brk
-        if has_pts:
-            if not has_dyn:
-                zero_u = np.zeros((N, 2), dtype=float)
-                brake_state = state
-                t_b = elapsed
-                for _ in range(n_brk):
-                    brake_state = drive.step(brake_state, zero_u, dt_brk)
-                    t_b += dt_brk
-                    check_clr(brake_state, t_b, weight_soft=False)
-            else:
-                b_targets = [[0.0, 0.0], [0.85, 1.0], [0.85, -1.0]]
-                if min_v < -0.05:
-                    b_targets.append([float(min_v), 0.0])
-                P = len(b_targets)
-                b_u = np.repeat(np.asarray(b_targets, dtype=float)[None, :, :], N, axis=0).reshape(N * P, 2)
-                b_st = np.repeat(state[:, None, :], P, axis=1).reshape(N * P, 5)
-                b_min = np.full(N * P, np.inf, dtype=float)
-                t_b = elapsed
-                for _ in range(n_brk):
-                    b_st = drive.step(b_st, b_u, dt_brk)
-                    t_b += dt_brk
-                    b_min = np.minimum(b_min, step_clearances(b_st, t_b))
-                best_backup = np.max(b_min.reshape(N, P), axis=1)
-                min_clr = np.minimum(min_clr, best_backup)
+            # Terminal multi-backup certification:
+            # - Static scenes: verify robot can safely brake to zero (0, 0).
+            # - Dynamic scenes (BR-V8.6): verify AT LEAST ONE escape policy (stop, swerve-L, swerve-R, [reverse])
+            #   survives, preventing false rejection of valid dynamic evasive trajectories!
+            t_brk, n_brk = self._brake_horizon(drive)
+            dt_brk = t_brk / n_brk
+            if has_pts:
+                if not has_dyn:
+                    zero_u = np.zeros((N, 2), dtype=float)
+                    brake_state = state
+                    t_b = elapsed
+                    for _ in range(n_brk):
+                        brake_state = drive.step(brake_state, zero_u, dt_brk)
+                        t_b += dt_brk
+                        check_clr(brake_state, t_b, weight_soft=False)
+                else:
+                    b_targets = [[0.0, 0.0], [0.85, 1.0], [0.85, -1.0]]
+                    if min_v < -0.05:
+                        b_targets.append([float(min_v), 0.0])
+                    P = len(b_targets)
+                    b_u = np.repeat(np.asarray(b_targets, dtype=float)[None, :, :], N, axis=0).reshape(N * P, 2)
+                    b_st = np.repeat(state[:, None, :], P, axis=1).reshape(N * P, 5)
+                    b_min = np.full(N * P, np.inf, dtype=float)
+                    t_b = elapsed
+                    for _ in range(n_brk):
+                        b_st = drive.step(b_st, b_u, dt_brk)
+                        t_b += dt_brk
+                        b_min = np.minimum(b_min, step_clearances(b_st, t_b))
+                    best_backup = np.max(b_min.reshape(N, P), axis=1)
+                    min_clr = np.minimum(min_clr, best_backup)
 
         # Strictly dimensionless cost assembly (units: L and T = L / v_max)
-        g_dist0 = float(np.linalg.norm(obs.goal))
-        g_vec_end = obs.goal[None, :] - end_state[:, :2]
+        target = obs.goal if guide_goal is None else np.asarray(guide_goal, dtype=float)
+        g_dist0 = float(np.linalg.norm(target))
+        true_g_dist0 = float(np.linalg.norm(obs.goal))
+        g_vec_end = target[None, :] - end_state[:, :2]
         g_dist_end = np.linalg.norm(g_vec_end, axis=-1)
-        g_dist_mid = np.linalg.norm(obs.goal[None, :] - mid_xy, axis=-1)
+        g_dist_mid = np.linalg.norm(target[None, :] - mid_xy, axis=-1)
 
         # Progress cost (negative = good)
         cost = cfg.w_prog * (g_dist_end - g_dist0) + cfg.w_mid * (g_dist_mid - g_dist0)
@@ -490,7 +501,7 @@ class ScaleFreeModalMPPI:
         cost += cfg.w_ang * np.mean(controls[..., 1] ** 2, axis=-1)
         if min_v < 0.0:
             cost += cfg.w_rev * np.mean(np.maximum(0.0, -controls[..., 0]) ** 2, axis=-1)
-        if g_dist0 > 0.65:
+        if true_g_dist0 > 0.65:
             cost += cfg.w_speed * np.mean(np.maximum(0.0, 0.35 - np.abs(controls[..., 0])), axis=-1)
 
         return {
@@ -789,6 +800,7 @@ class ScaleFreeModalMPPI:
         n_iters: int | None = None,
         return_distinct_modes: bool = False,
         dt_sim_star: float | None = None,
+        guide_goal: np.ndarray | None = None,
     ) -> dict:
         """Solve for an optimal safe dimensionless control sequence U* of shape (H, 2).
 
@@ -819,7 +831,8 @@ class ScaleFreeModalMPPI:
         )
         if has_dyn != has_dyn_all:
             dt_sched = self._horizon_dt_schedule(drive, has_dyn=has_dyn, dt_sim_star=dt_sim_star)
-        templates = _canonical_templates(H, min_v, obs.goal)
+        target_goal = obs.goal if guide_goal is None else np.asarray(guide_goal, dtype=float)
+        templates = _canonical_templates(H, min_v, target_goal)
 
         def _align_h(arr: np.ndarray, target_h: int) -> np.ndarray:
             h_cur = arr.shape[-2]
@@ -913,6 +926,7 @@ class ScaleFreeModalMPPI:
             res = self._evaluate_batch(
                 drive, fp, obs, pts, vels, controls, p_u, min_v,
                 waypoints=waypoints, seg_dt=dt_sched, obs_accel=acc, obs_tube=tube,
+                guide_goal=guide_goal,
             )
             u_mean, best_u, cluster_idx, best_i = self._modal_update(controls, res, min_v, is_dynamic=has_dyn)
             best_clear = bool(res["clear"][best_i])
@@ -941,6 +955,7 @@ class ScaleFreeModalMPPI:
         mean_res = self._evaluate_batch(
             drive, fp, obs, pts, vels, u_mean[None, :, :], p_u, min_v,
             waypoints=waypoints, seg_dt=dt_sched, obs_accel=acc, obs_tube=tube,
+            guide_goal=guide_goal,
         )
         if bool(mean_res["clear"][0]):
             chosen = u_mean

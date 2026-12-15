@@ -1,6 +1,7 @@
 """Point clearance against the exposed boundary of a polygonal footprint."""
 
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 import shapely
@@ -8,6 +9,8 @@ from scipy.special import logsumexp
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
+
+from . import native
 
 
 @dataclass(frozen=True)
@@ -60,6 +63,21 @@ class PolygonFootprint:
         self._edge_normal = self._edge[:, [1, 0]] * [1, -1]
         self._edge_normal /= np.sqrt(self._length_squared[:, None])
 
+    @cached_property
+    def axis_aligned_box(self):
+        """Recover only the roundoff from rotating a rectangle into the ego frame."""
+        if self._rectangle is not None or self._start.shape != (4, 2):
+            return self._rectangle
+        lo, hi = self._start.min(axis=0), self._start.max(axis=0)
+        mid, half = (lo + hi) / 2, (hi - lo) / 2
+        # Match all four distinct corners, not just overall area or bounding span.
+        tolerance = 64 * np.finfo(float).eps * max(1., np.abs(self._start).max())
+        nearest = np.where(self._start > mid, hi, lo)
+        if (np.all(half > tolerance) and np.max(np.abs(self._start-nearest)) <= tolerance
+                and len(np.unique(nearest, axis=0)) == 4):
+            return mid, half
+        return None
+
     def _project(self, points):
         x = points[..., 0, None] - self._start[:, 0]
         y = points[..., 1, None] - self._start[:, 1]
@@ -73,8 +91,9 @@ class PolygonFootprint:
     def signed_distance(self, points):
         """Evaluate exact signed distance without assembling per-edge features."""
         points = self._validate_points(points)
-        if self._rectangle is not None:
-            center, half_width = self._rectangle
+        rectangle = self.axis_aligned_box if native.rectified() else self._rectangle
+        if rectangle is not None:
+            center, half_width = rectangle
             x = np.abs(points[..., 0] - center[0]) - half_width[0]
             y = np.abs(points[..., 1] - center[1]) - half_width[1]
             # Same exact rectangle SDF as mppi_jax.tools.signed_distance.sdf_rect.

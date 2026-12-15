@@ -1,8 +1,9 @@
 """Zero-shot & fine-tuning adapter for Zhou's 6.0 mm MagRobotNavGym simulator.
 
-Strictly ego-centric (ZERO god's view):
+Observation modes (all expressed in the current body frame):
   - Pure Range-Only mode (`vel_mode="none"`)
   - Pure 2-frame ego-centric scan-difference estimator (`vel_mode="scan_diff"`)
+  - External tracker velocities assigned to current visible hits (`vel_mode="known"`)
 """
 
 from __future__ import annotations
@@ -20,8 +21,12 @@ from ..dwa import PhysicalDWA
 from ..dynamics import DriveParameters
 from ..flow_policy import DCSVFFlowPolicy, FlowMPPIController
 from ..geometry import PolygonFootprint
-from ..representation import Observation, viability_field
+from ..representation import Observation, far_polar_map, viability_field
 from ..scale_free_mppi import ScaleFreeModalMPPI, ScaleFreeMPPIConfig
+from ..study.field_policy import FieldGateController, field_action
+from ..study.vor_network import UnifiedDCSVFPolicy, UnifiedScaleFreeController
+
+_VFG_KINDS = ("vfg_full", "vfg_analytic", "vfg_no_guide", "vfg_s1_only", "analytic_guided", "cold_guided")
 
 ensure_simulators_on_path()
 
@@ -68,8 +73,10 @@ class LocalScanDiffVelocityEstimator:
     Uses ONLY consecutive local laser scans and ego body odometry (v, w, dt).
     """
 
-    def __init__(self, n_dense: int = 96, deadzone_mm_s: float = 0.14, max_speed_mm_s: float = 0.80, cluster_rad_mm: float = 1.0):
+    def __init__(self, n_dense: int = 96, deadzone_mm_s: float = 0.14, max_speed_mm_s: float = 0.80, cluster_rad_mm: float = 1.0, *, uniform=False, euler=False):
         self.n_dense = int(n_dense)
+        self.uniform = uniform
+        self.euler = euler
         self.deadzone = float(deadzone_mm_s)
         self.max_speed = float(max_speed_mm_s)
         self.cluster_rad = float(cluster_rad_mm)
@@ -83,7 +90,8 @@ class LocalScanDiffVelocityEstimator:
     def update_and_estimate(self, env, query_pts_body: np.ndarray) -> np.ndarray:
         raw = np.asarray(env.laser_data, dtype=float)
         step = max(1, len(raw) // self.n_dense)
-        idx = np.arange(0, len(raw), step)[: self.n_dense]
+        idx = (np.linspace(0, len(raw), self.n_dense, endpoint=False, dtype=int)
+               if self.uniform else np.arange(0, len(raw), step)[: self.n_dense])
         ranges = raw[idx]
         angles = np.deg2rad(-90.0 + idx * (360.0 / len(raw)))
         hit = np.isfinite(ranges) & (ranges < env.laser_max - 1e-6) & (ranges >= 0.0)
@@ -100,6 +108,10 @@ class LocalScanDiffVelocityEstimator:
             c, s = np.cos(dth), np.sin(dth)
             R_t = np.array([[c, -s], [s, c]])
             prev_in_cur = (self.prev_pts - np.array([dx, dy])) @ R_t
+
+            if self.euler:
+                from ..study.arc_sensor import previous_in_body
+                prev_in_cur = previous_in_body(self.prev_pts, env.robot, dt)
 
             diff = query_pts_body[:, None, :] - prev_in_cur[None, :, :]
             dist2 = np.sum(diff * diff, axis=-1)
@@ -128,6 +140,37 @@ class LocalScanDiffVelocityEstimator:
         return est
 
 
+def local_estimator(mode):
+    if mode == "scan_arc":
+        from ..study.arc_sensor import ArcVelocity
+        return ArcVelocity()
+    return LocalScanDiffVelocityEstimator(uniform=mode in ("scan_uniform", "scan_odom"), euler=mode=="scan_odom")
+
+
+def known_hit_velocities(env, points):
+    """Inject current disc velocities on visible boundaries; do not reveal hidden geometry.
+
+    The simulator stores obstacle vx and vy in the obstacle frame. Rotate these
+    to the robot frame without subtracting ego motion, as required by Observation.
+    Positions are in mm and velocities in mm/s.
+    """
+    out = np.zeros_like(points, dtype=float)
+    if env.is_static or not len(points) or not env.obstacles:
+        return out
+    theta = env.robot.yaw
+    c,s = np.cos(theta),np.sin(theta)
+    rot = np.array([[c,-s],[s,c]])
+    for b in env.obstacles:
+        if b.shape != ObstacleShape.circle:
+            raise ValueError("Known-hit adapter requires disc obstacles")
+        xy = (np.array([b.x,b.y])-[env.robot.x,env.robot.y])@rot
+        hit = np.abs(np.linalg.norm(points-xy,axis=1)-b.radius) < 1.e-5
+        yaw = b.yaw-theta
+        out[hit] = (np.cos(yaw)*b.vx - np.sin(yaw)*b.vy,
+                    np.sin(yaw)*b.vx + np.cos(yaw)*b.vy)
+    return out
+
+
 def extract_scan(env, n_rays: int = 32, vel_mode: str = "none", scan_diff_est=None, align_irsim: bool = False):
     """Extract ego-centric 2D range points (and optional 2-frame scan-diff velocities)."""
     raw = np.asarray(env.laser_data, dtype=float)
@@ -143,8 +186,12 @@ def extract_scan(env, n_rays: int = 32, vel_mode: str = "none", scan_diff_est=No
     hit = np.isfinite(ranges) & (ranges < env.laser_max - 1e-6) & (ranges >= 0.0)
     pts = ranges[hit, None] * np.column_stack((np.cos(angles[hit]), np.sin(angles[hit])))
     vels = np.zeros_like(pts)
-    if vel_mode == "scan_diff" and scan_diff_est is not None:
+    if vel_mode in ("scan_diff", "scan_uniform", "scan_arc", "scan_odom") and scan_diff_est is not None:
         vels = scan_diff_est.update_and_estimate(env, pts)
+    elif vel_mode == "known":
+        vels = known_hit_velocities(env, pts)
+    elif vel_mode not in ("scan_diff", "scan_uniform", "none"):
+        raise ValueError(f"Unknown velocity source {vel_mode!r}")
     return pts, vels, ranges, hit
 
 
@@ -211,16 +258,21 @@ class FlowMicroController:
         k_proposals: int = 16,
         force_s2: bool = False,
         seed: int = 7,
+        matched_screen: bool = False,
+        transfer: bool = False,
     ):
         self.kind = kind
         self.min_v = float(min_linear_command)
         self.vel_mode = vel_mode
         self.use_system2 = bool(use_system2)
         self.force_s2 = bool(force_s2)
+        self.matched_screen = bool(matched_screen)
+        self.transfer = bool(transfer)
         self.policy = None
         self.ctrl = None
         self.cold_mppi = None
         self.dwa = None
+        self.use_field_argmax = False
 
         if kind == "flow" and ckpt_path is not None:
             self.policy = DCSVFFlowPolicy.load(ckpt_path, device="cpu")
@@ -236,6 +288,34 @@ class FlowMicroController:
         elif kind == "cold_mppi" or (kind == "flow" and ckpt_path is None):
             cfg = ScaleFreeMPPIConfig(horizon=8, n_samples=mppi_samples, n_iters=mppi_iters)
             self.cold_mppi = ScaleFreeModalMPPI(cfg, seed=seed)
+        elif kind == "field":
+            self.use_field_argmax = True
+        elif kind in ("s1_gate", "field_gate", "s1_dense", "field_dense", "progress_gate", "analytic_progress_gate"):
+            if kind in ("s1_gate", "s1_dense", "progress_gate"):
+                self.policy = DCSVFFlowPolicy.load(ckpt_path, device="cpu")
+            cfg = ScaleFreeMPPIConfig(horizon=8, n_samples=mppi_samples, n_iters=mppi_iters)
+            self.ctrl = FieldGateController(
+                self.policy,
+                mppi_config=cfg,
+                seed=seed,
+                dense_check=kind.endswith("_dense"),
+                progress_check=kind.endswith("progress_gate"),
+            )
+        elif kind in _VFG_KINDS:
+            pol_u = None if kind in ("analytic_guided", "cold_guided") else UnifiedDCSVFPolicy.load(ckpt_path, device="cpu")
+            self.policy = None if pol_u is None else pol_u.backbone
+            cfg = ScaleFreeMPPIConfig(horizon=8, n_samples=mppi_samples, n_iters=mppi_iters)
+            self.ctrl = UnifiedScaleFreeController(
+                pol_u,
+                mppi_config=cfg,
+                seed=seed,
+                use_guidance=kind != "vfg_no_guide",
+                use_warm_start=kind not in ("analytic_guided", "cold_guided"),
+                use_dyn_screen=True,
+                use_vor_gate=kind == "vfg_full",
+                use_learned_frontier=kind == "vfg_full",
+                enable_goal_lead=True,
+            )
         elif kind == "dwa_known":
             self.dwa = PhysicalDWA(fixed_reference=False)
         elif kind == "dwa_fixed":
@@ -245,8 +325,8 @@ class FlowMicroController:
 
         self.previous = np.zeros(2, dtype=float)
         self.prev_seq = None
-        self.vel_est_pol = LocalScanDiffVelocityEstimator()
-        self.vel_est_flt = LocalScanDiffVelocityEstimator()
+        self.vel_est_pol = local_estimator(vel_mode)
+        self.vel_est_flt = local_estimator(vel_mode)
 
     def reset(self) -> None:
         self.previous = np.zeros(2, dtype=float)
@@ -290,7 +370,7 @@ class FlowMicroController:
             [env.robot.vx, env.robot.vw],
             g_b,
             obstacle_velocity=vels_d,
-            safety_clearance=env.safe_dist,
+            safety_clearance=max(env.safe_dist, 0.075 * phys.length) if self.transfer else env.safe_dist,
         )
 
         if self.dwa is not None:
@@ -307,9 +387,11 @@ class FlowMicroController:
                 min_linear_command=0.0,
                 prev_u=self.previous,
                 warm_start=self.prev_seq,
+                dt_sim_star=dt_star if self.matched_screen else None,
             )
             u_cert, _, _ = self.cold_mppi.certify_action_with_brake(
-                d_model, fp, nav_dense, out["action"], dt_sim_star=dt_star, min_linear_command=0.0
+                d_model, fp, nav_dense, out["action"], dt_sim_star=dt_star, min_linear_command=0.0,
+                extra_candidates=out["candidate_actions"] if self.matched_screen else None,
             )
             u_fwd = np.array([np.clip(float(u_cert[0]), 0.0, 1.0), np.clip(float(u_cert[1]), -1.0, 1.0)])
             self.prev_seq = np.vstack([out["sequence"][1:], out["sequence"][-1:]])
@@ -323,7 +405,7 @@ class FlowMicroController:
             [env.robot.vx, env.robot.vw],
             g_b,
             obstacle_velocity=v32,
-            safety_clearance=env.safe_dist,
+            safety_clearance=max(env.safe_dist, 0.075 * phys.length) if self.transfer else env.safe_dist,
         )
         keys = ("turn", "acceleration", "braking", "angular_acceleration", "linear_lag", "angular_lag")
         pi_vals = [float(np.clip(getattr(d_model, k), *UNIVERSAL_RANGES[k])) for k in keys]
@@ -343,18 +425,45 @@ class FlowMicroController:
         field = viability_field(
             d_model, fp, nav32, steps_per_phase=12, terminal_hold=0.5, min_linear_command=self.min_v
         )
+        if self.use_field_argmax:
+            u = field_action(field.channels, d_model.turn, nav32, self.previous, self.min_v)
+            u_fwd = np.array([np.clip(float(u[0]), 0.0, 1.0), np.clip(float(u[1]), -1.0, 1.0)])
+            self.previous = u_fwd.copy()
+            return normalize_action(u_fwd[0] * MAX_VELOCITY, u_fwd[1] * MAX_ANGULAR_VELOCITY)
         obs_dict = {"aux": aux, "field": field.channels.astype(np.float32)}
 
-        u, _ = self.ctrl.act(
-            obs_dict,
-            d_model,
-            fp,
-            nav_dense,
-            min_linear_command=0.0,
-            prev_u=self.previous,
-            dt_star=dt_star,
-            force_s2=self.force_s2,
-        )
+        if self.transfer and self.policy is not None and self.policy.use_far_polar:
+            obs_dict["polar"] = far_polar_map(nav_dense, n_bins=self.policy.polar_bins,
+                                              max_range=self.policy.polar_max_range)
+        if self.kind in _VFG_KINDS:
+            if self.kind == "vfg_s1_only":
+                chunk, _ = self.ctrl.policy.propose_chunk(
+                    obs_dict["field"], obs_dict["aux"], obs_polar=obs_dict.get("polar"), min_linear_command=0.0
+                )
+                u = chunk[0]
+            else:
+                u, _ = self.ctrl.act(
+                    obs_dict,
+                    d_model,
+                    fp,
+                    nav_dense,
+                    aspect=aspect,
+                    min_linear_command=0.0,
+                    prev_u=self.previous,
+                    dt_star=dt_star,
+                    force_s2=(self.force_s2 or self.kind == "cold_guided"),
+                )
+        else:
+            u, _ = self.ctrl.act(
+                obs_dict,
+                d_model,
+                fp,
+                nav_dense,
+                min_linear_command=0.0,
+                prev_u=self.previous,
+                dt_star=dt_star,
+                force_s2=self.force_s2,
+            )
         u_fwd = np.array([np.clip(float(u[0]), 0.0, 1.0), np.clip(float(u[1]), -1.0, 1.0)])
         self.previous = u_fwd.copy()
         return normalize_action(u_fwd[0] * MAX_VELOCITY, u_fwd[1] * MAX_ANGULAR_VELOCITY)

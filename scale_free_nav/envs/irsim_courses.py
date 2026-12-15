@@ -38,6 +38,10 @@ def _wall(x_min, x_max, y_min, y_max, direction, factor):
 
 
 def make_course(name, rng, factor, speed, *, half_width_range=(0.39, 0.46)):
+    if name in TURN_CASES:
+        return _turn_case(name, rng, factor, speed)
+    if name in CUT_IN_CASES:
+        return _gate_case(name, rng, factor, speed)
     if name == "open":
         return Course(
             (1.0, 2.5, 0.0), (5.0, 2.5, 0.0),
@@ -307,3 +311,92 @@ def _dyna_barn(rng, factor, speed, *, mixed=False):
         })
     init_v = float(rng.uniform(0.0, 0.5)) if rng.random() < 0.35 else 0.0
     return Course(start, goal, obstacles, 0.0, 0.0, 26.0, init_v)
+
+
+# Extra evaluation only. Never added to the default eight-course benchmark.
+CUT_IN_CASES = ("gate_empty", "gate_early", "gate_sync", "gate_late",
+                "gate_double", "gate_sprint", "gate_short")
+
+
+def _gate_case(name, rng, factor, speed):
+    """Held-out IR-SIM intersections, specified in 0.6 m reference coordinates.
+
+    Movers travel through actual openings. Synchronization uses time to the
+    intersection at initial ego speed. The early/late cases test false yields.
+    """
+    direction = int(rng.choice([-1, 1]))
+    v0 = float(rng.uniform(.73, .98))
+    hw = rng.uniform(.37, .48)
+    first = rng.uniform(1.76, 1.91) if name == "gate_short" else rng.uniform(2.02, 2.48)
+    gates = [first]
+    if name == "gate_double":
+        gates.append(first + rng.uniform(1.27, 1.67))
+    walls, movers = [], []
+    left = 0.
+    for i, center in enumerate(gates):
+        radius = rng.uniform(.14, .25)
+        gap = radius + rng.uniform(.055, .17)
+        walls.append((left, center-gap))
+        left = center+gap
+        if name == "gate_empty":
+            continue
+        sign = direction * (-1)**i
+        relative_speed = rng.uniform(1.55, 1.95) if name == "gate_sprint" else rng.uniform(.63, 1.16)
+        phase = {"gate_early": .46, "gate_late": 1.64}.get(name, 1.)
+        offset = max(hw + radius + .015, (center-1.)/v0 * relative_speed * (phase+rng.uniform(-.12,.12)))
+        # The finite arena limits the launch distance for especially fast movers.
+        offset = min(offset, 2.44-radius)
+        movers.append({
+            "shape": {"name": "circle", "radius": radius*factor},
+            "kinematics": {"name": "omni"}, "behavior": {"name": "dash"},
+            "state": [center*factor, (2.5-sign*offset)*factor, 0.],
+            "goal": [center*factor, (2.5+sign*1.9)*factor, 0.],
+            "vel_min": [0., -relative_speed*speed],
+            "vel_max": [0., relative_speed*speed], "static": False,
+        })
+    walls.append((left, 5.7))
+    boxes = [_wall(a,b,hw,hw+.41,k,factor) for a,b in walls for k in (-1,1)]
+    return Course((1.,2.5,0.), (5.,2.5,0.), boxes + movers, .065, .065, 21., v0)
+
+
+# A disjoint compositional test. The straight route to the goal is obstructed.
+TURN_CASES = ("gate_bend", "gate_slalom", "gate_split")
+
+
+def _turn_case(name, rng, factor, speed):
+    """Combine a moving cross-traffic disc with a bend, chicane or fork.
+
+    All three require lateral steering rather than just straight-line braking.
+    """
+    sign = int(rng.choice([-1, 1]))
+    cx = rng.uniform(2.02, 2.27)
+    vx0 = rng.uniform(.64, .91)
+    gap = rng.uniform(.32, .40)
+    radius = rng.uniform(.13, .21)
+    vy = rng.uniform(.72, 1.26)
+    dist = np.clip((cx-1.)*vy/vx0*rng.uniform(.75,1.35), .8, 2.0)
+    crossing_sign = int(rng.choice([-1,1]))
+    wall = lambda x0,x1,y0,y1: _wall(x0,x1,y0,y1,sign,factor)
+    obs = [wall(.0,cx-gap,.45,.88), wall(.0,cx-gap,-.88,-.45)]
+    if name=="gate_bend":
+        corner = cx + rng.uniform(1.04,1.33)
+        obs.extend([wall(cx+gap,corner+.48,-.9,-.45),
+                    wall(cx+gap,corner-.48,.45,2.35),
+                    wall(corner+.48,corner+.91,-.45,2.35)])
+        goal = (corner,2.5+sign*1.72,sign*np.pi/2)
+    else:
+        obs.extend([wall(cx+gap,5.9,-1.3,-.95),wall(cx+gap,5.9,.95,1.3)])
+        if name=="gate_slalom":
+            obs.extend([wall(3.03,3.25,-.95,rng.uniform(-.08,.08)),
+                        wall(4.31,4.53,rng.uniform(-.08,.08),.95)])
+        else:
+            obs.append(wall(3.11,3.85,-.21,rng.uniform(.14,.25)))
+        goal = (5.4,2.5,0.)
+    obs.append({
+        "shape": {"name":"circle","radius":radius*factor},
+        "kinematics":{"name":"omni"},"behavior":{"name":"dash"},
+        "state":[cx*factor,float((2.5-crossing_sign*dist)*factor),0.],
+        "goal":[cx*factor,(2.5+crossing_sign*1.9)*factor,0.],
+        "vel_min":[0.,-vy*speed],"vel_max":[0.,vy*speed],"static":False,
+    })
+    return Course((1.,2.5,0.),goal,obs,.05,.05,24.,float(vx0))

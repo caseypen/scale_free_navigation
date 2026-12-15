@@ -6,6 +6,7 @@ import numpy as np
 
 BACKUP_MODELS = ("full", "static", "kinematic_circle", "kinematic_polygon")
 
+from . import native
 from .dynamics import DimensionlessDrive, DriveParameters
 from .geometry import PolygonFootprint
 
@@ -252,7 +253,10 @@ def viability_field(
         poses = np.stack((travel * np.cos(yaw / 2), travel * np.sin(yaw / 2), yaw), axis=-1)
         times = np.broadcast_to(sample_time, yaw.shape)
     backup_obstacles = observation if backup_observation is None else backup_observation
-    if len(backup_obstacles.points):
+    if (native.active() and footprint.axis_aligned_box is not None and
+            backup_model in ("full","static") and len(backup_obstacles.points)):
+        backup_clearance = native.field(poses, times, footprint, backup_obstacles, backup_model == "static")
+    elif len(backup_obstacles.points):
         velocities = 0.0 if backup_model == "static" else backup_obstacles.obstacle_velocity
         offset = (
             backup_obstacles.points + times[..., None, None] * velocities

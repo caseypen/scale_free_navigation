@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -eu
+export PYTHONPATH=. OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 MPLBACKEND=Agg
+python -u -m examples.study_irsim --workers 23 --start 908000 --n 24 --courses gate_bend gate_slalom gate_split --sensors exact_tracked --sweep 512 --planner-salt 61317 --forward --padding 0.05 --resume --backend compiled --out runs/study/progress_turn_base --policies field_gate analytic_progress_gate hybrid
+python -u -m examples.study_irsim --workers 23 --start 908000 --n 24 --courses gate_bend gate_slalom gate_split --sensors exact_tracked --sweep 512 --planner-salt 61317 --forward --padding 0.05 --resume --backend compiled --out runs/study/progress_turn_320 --policies cold --samples 320
+python -u -m examples.study_irsim --workers 23 --start 908000 --n 24 --courses gate_bend gate_slalom gate_split --sensors exact_tracked --sweep 512 --planner-salt 61317 --forward --padding 0.05 --resume --backend compiled --out runs/study/progress_turn_s31 --policies s1_gate progress_gate --ckpt runs/study/route13/field_s31.pt
+python -u -m examples.study_irsim --workers 23 --start 908000 --n 24 --courses gate_bend gate_slalom gate_split --sensors exact_tracked --sweep 512 --planner-salt 61317 --forward --padding 0.05 --resume --backend compiled --out runs/study/progress_turn_s47 --policies s1_gate progress_gate --ckpt runs/study/route13/field_s47.pt
+python -u -m examples.study_irsim --workers 23 --start 908000 --n 24 --courses gate_bend gate_slalom gate_split --sensors exact_tracked --sweep 512 --planner-salt 61317 --forward --padding 0.05 --resume --backend compiled --out runs/study/progress_turn_s83 --policies s1_gate progress_gate --ckpt runs/study/route13/field_s83.pt

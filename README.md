@@ -1,6 +1,8 @@
 # Scale-Free Navigation (`DCSVF-FlowMPPI v4`)
 
-**One Dual-Horizon $\Pi$-FiLM Foundation Model Across 800× Physical Scale (3.0 mm → 2.40 m), Arbitrary Rectangular Aspect Ratios ($W/L \in [0.25, 1.00]$), and Real-Time Single-Core CPU Execution.**
+A dual-horizon $\Pi$-FiLM navigation model evaluated in simulation with rectangular footprints. The benchmarks include a conditioned flow, deterministic policies, and sampling-based controllers.
+
+**Simulation study (2026-12-13)** · [中文 PDF](reports/simulation_study/STUDY_ZH.pdf) · [Manuscript figure](reports/simulation_study/figures/main_figure.pdf) · [中文研究报告](reports/simulation_study/FINISHING_REPORT_ZH.md) · [Source data and reproduction](reports/simulation_study/reproduction/README_ZH.md) · [Protocol](reports/simulation_study/protocol_zh.md). Controller timings exclude sensing and actuation. Inputs vary by experiment, including simulated externally tracked obstacles. The size range describes simulations. Hardware transfer remains open.
 
 <p align="center">
   <img src="assets/overview.png" alt="Triple-Domain Scale-Free Navigation Results" width="96%"/>
@@ -21,9 +23,9 @@ All six animations below are generated directly by the **exact same frozen check
 - **Full Technical Proposal & Architecture Dossier (100% Offline Self-Contained HTML):** [English Version](reports/scale_free_dcsvf_flowmppi_proposal.html) | [中文版 (Chinese Version)](reports/scale_free_dcsvf_flowmppi_proposal_zh.html) — includes complete Buckingham-$\Pi$ derivations, SVG neural architecture diagrams, all 5 publication figures at 300 DPI, and full benchmark tables.
 
 - **Exact Buckingham-$\Pi$ Scale Invariance ($<10^{-12}$ across 100× length / 450× speed):** Projects strictly ego-centric 2D range scans + known robot self-model into a **4×11×11 Dimensionless Control-Space Viability Field (DCSVF)** and a 30-$\mu$s **4×64 Dual-Scale Far-Field Polar Map** (`0–12 L` + `0–3 L` + radial/tangential obstacle speeds), modulated by **$\Pi$-FiLM** (`1.48M` parameters, `5.65 MB` FP32).
-- **Zero God's View & Multi-Simulator Ready:** Bundles lightweight, clean copies of both **IR-SIM** (`0.25–2.40 m` macro agile rovers) and **Zhou's `MagRobotNavGym`** (`3.0–9.75 mm` forward-only magnetic microrobots), plus pure-Python **BARN / DynaBARN** loaders (no 271 MB BARN world archive bundled) and a standalone **Synthetic 5-Submode Hard-DR** simulator.
+- **Simulator and observation options:** Bundles lightweight, clean copies of both **IR-SIM** (`0.25–2.40 m` macro agile rovers) and **Zhou's `MagRobotNavGym`** (`3.0–9.75 mm` forward-only magnetic microrobots), plus pure-Python **BARN / DynaBARN** loaders (no 271 MB BARN world archive bundled) and a standalone **Synthetic 5-Submode Hard-DR** simulator.
 - **Verified Zero-Shot & Few-Shot Benchmarks (Pretrained `checkpoints/flow_meta_v4_s4.pt`):**
-  - **Official Jackal BARN-10 & DynaBARN-60 (`H=12, N=64`, 1 CPU core):** **10/10** BARN-10 (100% strict) & **56.2 ± 1.6 / 60** zero-shot mean (**58/60 = 96.7% strict** on `s4` & `s11`, `11.1 ms` p50 CPU) — beating RTX 4090 GPU BR-V8.6 `modal_rc_propess` (`56/60`) *strictly zero-shot on CPU*! Real-scale Meta-FT lifts Pure System 1 (0% MPPI) from `48.9% → 72.2%` (`best 75.0%`) at `11.03 ms` p50 / `14.99 ms` mean CPU.
+  - **Historical Jackal BARN-10 and DynaBARN-60 runs** (`H=12, N=64`, CPU). BARN-10 reached 10/10 strict. Across five checkpoints, DynaBARN averaged **55.8/60 strict** (58, 55, 57, 54, 55) and **56.2/60 without contact** (58, 55, 58, 54, 56). The original dynamic benchmark used information derived from future motion. See the independent current-velocity audit before comparing methods.
   - **IR-SIM 8-Course Extreme-$\Pi$ Holdout & 16-Cell Matrix (`0.25–2.40 m × W/L 0.30–1.00`):** **82.6 ± 1.8% (best 84.9%)** 8-course zero-shot (**94.3%** `s4` / **94.1%** Meta-FT on the 16-cell matrix vs. `79.1%` Known-Scale DWA and `36.9%` Fixed-Scale MPPI).
   - **Zhou 6.0 mm Magnetic Microrobot (`100×` smaller, `450×` slower, 0 micro training steps):** **96.8 ± 1.0% (best 98.0%, 0% CR)** on Official Schema-3 `orig100`, **0 / 900 collisions** across `3.0 → 9.75 mm`, beating 3M-step native `STTRL-DVO` on **5 / 6** stress benchmarks strictly zero-shot (`8.27 ms` p50 CPU).
 
@@ -193,7 +195,7 @@ python examples/finetune_meta.py --platform magrobot \
 
 | Platform / Benchmark | Meta-ZS v4 (Zero-Shot) | Meta-FT v4 (300 ep) | Key Reference Baselines |
 | :--- | :---: | :---: | :--- |
-| **Jackal DynaBARN-60** (`H=12`, CPU) | **56.2 ± 1.6 / 60** (best **58/60**) | **58/60 (96.7%)**; Pure S1 **72.2%** | BR-V8.6 GPU Modal `56/60`; Cold-MPPI `53/60` (`21.1 ms`); Fixed DWA `23/60` |
+| **Jackal DynaBARN-60** (`H=12`, CPU) | **55.8/60 strict**, 56.2/60 no contact | Best strict **58/60** (s4) | BR-V8.6 GPU Modal `56/60`; Cold-MPPI `53/60` (`21.1 ms`); Fixed DWA `23/60` |
 | **Jackal BARN-10** (CPU) | **10/10** (50/50 strict) | **10/10** (Pure S1 **9/10**) | Known DWA `10/10`; Std MPPI `8/10` |
 | **IR-SIM 8-Course Holdout** (384 eps) | **82.6 ± 1.8%** (best **84.9%**) | **82.2%** (`50ep`) / Pure S1 **61.9%** | Known DWA `70.6%`; PPO `51.0%`; LiDAR+vp `25.3%` |
 | **IR-SIM 16-Cell Matrix** (`0.25–2.40 m`) | **93.4%** (`s4`: **94.3%**, 3.7% CR) | **94.1%** (3.7% CR) | Known DWA `79.1%`; Fixed DWA `44.1%`; Fixed MPPI `36.9%` |

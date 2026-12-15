@@ -47,6 +47,10 @@ from scale_free_nav import (
 
 ensure_simulators_on_path()
 from barn_loader import _barn_world as bw, _dyna_world as dw  # noqa: E402
+from scale_free_nav.study.field_policy import FieldGateController
+from scale_free_nav.study.vor_network import UnifiedDCSVFPolicy, UnifiedScaleFreeController
+
+_VFG_KINDS = ("vfg_full", "vfg_analytic", "vfg_no_guide", "vfg_s1_only", "analytic_guided", "cold_guided")  # noqa: E402
 
 
 _FULL_CIRCLE_HALF = np.pi * (1.0 - 1.0 / bw.BEAM_COUNT)
@@ -146,7 +150,10 @@ def _build_flow_obs(
     return out
 
 
-def run_single_world(args):
+def run_single_world(args, *, motion_input="oracle", transfer=False):
+    """The historical oracle includes motion bounds computed over the entire hold."""
+    if motion_input not in ("oracle", "velocity", "positions"):
+        raise ValueError(motion_input)
     suite, world_idx, kind, ckpt_path, mppi_samples, use_s2, barn_root_str, seed, mppi_horizon = args
     torch.set_num_threads(1)
     barn_root = Path(barn_root_str)
@@ -174,6 +181,30 @@ def run_single_world(args):
         policy = DCSVFFlowPolicy.load(ckpt_path, device="cpu")
         ctrl = FlowMPPIController(
             policy, mppi_config=mppi_cfg, use_system2=use_s2, k_proposals=16, n_ode_steps=4, seed=seed
+        )
+    elif kind in ("s1_gate", "field_gate", "s1_dense", "field_dense", "progress_gate", "analytic_progress_gate"):
+        if kind in ("s1_gate", "s1_dense", "progress_gate"):
+            policy = DCSVFFlowPolicy.load(ckpt_path, device="cpu")
+        ctrl = FieldGateController(
+            policy,
+            mppi_config=mppi_cfg,
+            seed=seed,
+            dense_check=kind.endswith("_dense"),
+            progress_check=kind.endswith("progress_gate"),
+        )
+    elif kind in _VFG_KINDS:
+        pol_u = None if kind in ("analytic_guided", "cold_guided") else UnifiedDCSVFPolicy.load(ckpt_path, device="cpu")
+        policy = None if pol_u is None else pol_u.backbone
+        ctrl = UnifiedScaleFreeController(
+            pol_u,
+            mppi_config=mppi_cfg,
+            seed=seed,
+            use_guidance=(kind != "vfg_no_guide") and (suite != "dynabarn"),
+            use_warm_start=kind not in ("analytic_guided", "cold_guided"),
+            use_dyn_screen=True,
+            use_vor_gate=kind == "vfg_full",
+            use_learned_frontier=kind == "vfg_full",
+            enable_goal_lead=False,
         )
     elif kind == "cold_mppi":
         cold = ScaleFreeModalMPPI(mppi_cfg, seed=seed)
@@ -205,11 +236,13 @@ def run_single_world(args):
             dyn_mask = mask & (entities >= len(world.wall_names))
             if np.any(dyn_mask):
                 idx_obs = entities[dyn_mask] - len(world.wall_names)
-                vels_all[dyn_mask] = world.velocities[k * dw.HOLD_TICKS, idx_obs]
-                acc_all[dyn_mask] = world.accel_bound[k, idx_obs]
-                tube_all[dyn_mask] = world.tube_radius[k, idx_obs]
+                if motion_input != "positions":
+                    vels_all[dyn_mask] = world.velocities[k * dw.HOLD_TICKS, idx_obs]
+                if motion_input == "oracle":
+                    acc_all[dyn_mask] = world.accel_bound[k, idx_obs]
+                    tube_all[dyn_mask] = world.tube_radius[k, idx_obs]
             pts_w, vels_w = pts_all[mask], vels_all[mask]
-            acc_w, tube_w = acc_all[mask], tube_all[mask]
+            acc_w, tube_w = (acc_all[mask], tube_all[mask]) if motion_input == "oracle" else (None, None)
         else:
             pts_w, _ = world.scan(pose)
             vels_w = np.zeros_like(pts_w)
@@ -230,33 +263,51 @@ def run_single_world(args):
             actual_vel,
             goal_b,
             obstacle_velocity=vels_b,
-            safety_clearance=bw.CLEARANCE,
+            safety_clearance=max(bw.CLEARANCE, 0.075 * bw.BODY_LENGTH) if transfer else bw.CLEARANCE,
             obstacle_accel=acc_w,
             obstacle_tube=tube_w,
         )
         wpts_b = _local_waypoints_body(suite, world, pose)
 
         t0 = perf_counter()
-        if kind == "flow":
+        if kind in ("flow", "s1_gate", "field_gate", "s1_dense", "field_dense", "progress_gate", "analytic_progress_gate", *_VFG_KINDS):
             obs_dict = _build_flow_obs(
                 nav_dense,
                 pts_b,
                 vels_b,
                 prev_u,
-                policy.encoding,
-                include_polar=policy.use_far_polar,
-                polar_bins=policy.polar_bins,
-                polar_max_range=policy.polar_max_range,
+                policy.encoding if policy else "v2",
+                include_polar=bool(policy and policy.use_far_polar),
+                polar_bins=policy.polar_bins if policy else 64,
+                polar_max_range=policy.polar_max_range if policy else 12.,
             )
-            u, _ = ctrl.act(
-                obs_dict,
-                _JACKAL_DRIVE_DIMLESS,
-                _JACKAL_FP_NORM,
-                nav_dense,
-                min_linear_command=_JACKAL_MIN_V,
-                prev_u=prev_u,
-                dt_star=dt_star,
-            )
+            if kind == "vfg_s1_only":
+                chunk, _ = ctrl.policy.propose_chunk(
+                    obs_dict["field"], obs_dict["aux"], obs_polar=obs_dict.get("polar"), min_linear_command=_JACKAL_MIN_V
+                )
+                u = chunk[0]
+            elif kind in _VFG_KINDS:
+                u, _ = ctrl.act(
+                    obs_dict,
+                    _JACKAL_DRIVE_DIMLESS,
+                    _JACKAL_FP_NORM,
+                    nav_dense,
+                    aspect=_JACKAL_ASPECT,
+                    min_linear_command=_JACKAL_MIN_V,
+                    prev_u=prev_u,
+                    dt_star=dt_star,
+                    force_s2=kind == "cold_guided",
+                )
+            else:
+                u, _ = ctrl.act(
+                    obs_dict,
+                    _JACKAL_DRIVE_DIMLESS,
+                    _JACKAL_FP_NORM,
+                    nav_dense,
+                    min_linear_command=_JACKAL_MIN_V,
+                    prev_u=prev_u,
+                    dt_star=dt_star,
+                )
         elif kind == "cold_mppi":
             res = cold.solve(
                 _JACKAL_DRIVE_DIMLESS,

@@ -1,0 +1,13 @@
+source,course,trajectories,covered,threshold
+traffic_ref,gate_sync,480,435,1.99019718
+traffic_bc,gate_sync,480,435,1.99019718
+traffic_flow,gate_sync,480,435,1.99019718
+traffic_ref_extra,gate_short,300,270,1.99019718
+traffic_ref_extra,gate_double,300,211,1.99019718
+traffic_ref_extra,gate_slalom,300,270,1.99019718
+traffic_bc_extra,gate_short,300,270,1.99019718
+traffic_bc_extra,gate_double,300,211,1.99019718
+traffic_bc_extra,gate_slalom,300,270,1.99019718
+traffic_flow_extra,gate_short,300,270,1.99019718
+traffic_flow_extra,gate_double,300,211,1.99019718
+traffic_flow_extra,gate_slalom,300,270,1.99019718

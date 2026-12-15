@@ -1,0 +1,92 @@
+[
+  {
+    "robot_key": "magrobot",
+    "seed": "s31",
+    "adapter_path": "runs/adapters/magrobot_s31_adapter.pt",
+    "adapter_params": 248496,
+    "file_kb": 977.47,
+    "file_mb": 0.9546,
+    "frozen_max_ema_ulp": 1.9371509552001953e-07,
+    "adapter_sha256": "c98d4096d54fc3891bc1a26077568b5c163566549ab84a0bb01e0ab0fff06359"
+  },
+  {
+    "robot_key": "limo",
+    "seed": "s31",
+    "adapter_path": "runs/adapters/limo_s31_adapter.pt",
+    "adapter_params": 248496,
+    "file_kb": 977.38,
+    "file_mb": 0.9545,
+    "frozen_max_ema_ulp": 1.9371509552001953e-07,
+    "adapter_sha256": "15be5467930bacf80ab02976531753cfd1fefbdce5a5cea75407fdda3d20b7f8"
+  },
+  {
+    "robot_key": "scout",
+    "seed": "s31",
+    "adapter_path": "runs/adapters/scout_s31_adapter.pt",
+    "adapter_params": 248496,
+    "file_kb": 977.4,
+    "file_mb": 0.9545,
+    "frozen_max_ema_ulp": 1.9371509552001953e-07,
+    "adapter_sha256": "41071f13e09afa002a7cd88978098ac1f1e2331c9db4d7cb6607723b76b80894"
+  },
+  {
+    "robot_key": "magrobot",
+    "seed": "s47",
+    "adapter_path": "runs/adapters/magrobot_s47_adapter.pt",
+    "adapter_params": 248496,
+    "file_kb": 977.47,
+    "file_mb": 0.9546,
+    "frozen_max_ema_ulp": 1.9371509552001953e-07,
+    "adapter_sha256": "aeb82bab1fd07174258590908fcd74c973910e70c4c84bcee1a26ddb148d7734"
+  },
+  {
+    "robot_key": "limo",
+    "seed": "s47",
+    "adapter_path": "runs/adapters/limo_s47_adapter.pt",
+    "adapter_params": 248496,
+    "file_kb": 977.38,
+    "file_mb": 0.9545,
+    "frozen_max_ema_ulp": 1.9371509552001953e-07,
+    "adapter_sha256": "fef6a2d9e5c9cb1dcb57b60559e13ea2a212885007dda8020640dc9aea449f20"
+  },
+  {
+    "robot_key": "scout",
+    "seed": "s47",
+    "adapter_path": "runs/adapters/scout_s47_adapter.pt",
+    "adapter_params": 248496,
+    "file_kb": 977.4,
+    "file_mb": 0.9545,
+    "frozen_max_ema_ulp": 1.9371509552001953e-07,
+    "adapter_sha256": "b97b250d15ea59b473be14284ebc58076b3217c6b0bc88e19ffba0ebc5fe613b"
+  },
+  {
+    "robot_key": "magrobot",
+    "seed": "s83",
+    "adapter_path": "runs/adapters/magrobot_s83_adapter.pt",
+    "adapter_params": 248496,
+    "file_kb": 977.47,
+    "file_mb": 0.9546,
+    "frozen_max_ema_ulp": 2.086162567138672e-07,
+    "adapter_sha256": "ebf1be4cdeb28d0a98661372c72e6af1e47c40fe5a62195f0b649698768b3316"
+  },
+  {
+    "robot_key": "limo",
+    "seed": "s83",
+    "adapter_path": "runs/adapters/limo_s83_adapter.pt",
+    "adapter_params": 248496,
+    "file_kb": 977.38,
+    "file_mb": 0.9545,
+    "frozen_max_ema_ulp": 2.086162567138672e-07,
+    "adapter_sha256": "05ded75e54aace49694c1a58b42300808291ecb98ed8652b04ef4104a6900702"
+  },
+  {
+    "robot_key": "scout",
+    "seed": "s83",
+    "adapter_path": "runs/adapters/scout_s83_adapter.pt",
+    "adapter_params": 248496,
+    "file_kb": 977.4,
+    "file_mb": 0.9545,
+    "frozen_max_ema_ulp": 2.086162567138672e-07,
+    "adapter_sha256": "82401c422a2e4252e72365212a6d0422e8fdda66a0968e298dfd1c92973939d8"
+  }
+]

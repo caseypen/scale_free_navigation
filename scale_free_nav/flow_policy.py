@@ -172,9 +172,15 @@ class DCSVFFlowPolicy(nn.Module):
         polar_bins: int = 64,
         polar_max_range: float = 12.0,
         use_film: bool = False,
+        context_route: str = "joint",
     ):
         super().__init__()
-        if policy_type not in ("flow", "unimodal_bc"):
+        if context_route not in ("joint", "field", "local", "polar", "steering"):
+            raise ValueError("Unknown observation routing")
+        if context_route != "joint" and (policy_type != "unimodal_bc" or encoding != "v2" or not use_far_polar):
+            raise ValueError("Observation routing requires BC with action grid and polar channels")
+        self.context_route = context_route
+        if policy_type not in ("flow", "unimodal_bc", "direct"):
             raise ValueError(f"Unknown policy_type: {policy_type}")
         self.encoding = encoding
         self.horizon = int(horizon)
@@ -197,7 +203,7 @@ class DCSVFFlowPolicy(nn.Module):
             polar_bins=self.polar_bins,
             use_film=self.use_film,
         )
-        if policy_type == "flow":
+        if policy_type in ("flow", "direct"):
             self.time_emb = nn.Sequential(
                 _SinusoidalTimeEmb(32),
                 nn.Linear(32, 64),
@@ -222,7 +228,7 @@ class DCSVFFlowPolicy(nn.Module):
 
     def set_aux_stats(self, mean: np.ndarray, std: np.ndarray):
         self.aux_mean.copy_(torch.as_tensor(mean, dtype=torch.float32))
-        self.aux_std.copy_(torch.as_tensor(np.maximum(std, 1e-3), dtype=torch.float32))
+        self.aux_std.copy_(torch.as_tensor(std, dtype=torch.float32).clamp_min(1e-3))
 
     def encode(
         self,
@@ -241,6 +247,39 @@ class DCSVFFlowPolicy(nn.Module):
             h = blk(h, c_full)
         return self.out_head(h)
 
+    def predict_bc(self, spatial, aux, polar=None):
+        """Keep polar context off the speed output when routing it only to yaw.
+
+        At fixed grid and auxiliary inputs the longitudinal prediction is
+        independent of the polar tensor. This applies to the current decision,
+        not the next observation of the closed-loop trajectory.
+        """
+        route = self.context_route
+        if route == "polar":
+            spatial = torch.zeros_like(spatial)
+        if route == "local":
+            spatial = spatial.clone()
+            spatial[:, 2] = 0
+        if route in ("field", "local"):
+            polar = None
+        if route != "steering" or polar is None:
+            return self.bc_head(self.encode(spatial, aux, polar))
+        cond = self.encode(torch.cat((spatial, spatial)), torch.cat((aux, aux)),
+                           torch.cat((torch.zeros_like(polar), polar)))
+        speed, yaw = self.bc_head(cond).chunk(2, dim=0)
+        return torch.stack((speed[:, ::2], yaw[:, 1::2]), dim=-1).flatten(1)
+
+    def direct(self, cond: torch.Tensor) -> torch.Tensor:
+        """Deterministic MSE ablation with the flow architecture at fixed (z,t)=(0,0).
+
+        This matches parameter layout and initial weights. Input-projection
+        weights have no effect with a zero input, so effective capacity differs.
+        """
+        batch = cond.shape[0]
+        return self.velocity(
+            cond.new_zeros((batch, self.act_dim)), cond.new_zeros(batch), cond
+        )
+
     def flow_loss(
         self,
         obs_spatial: torch.Tensor,
@@ -249,11 +288,13 @@ class DCSVFFlowPolicy(nn.Module):
         obs_polar: torch.Tensor | None = None,
     ) -> torch.Tensor:
         """Conditional Rectified Flow Matching loss (or MSE loss for unimodal_bc ablation)."""
-        cond = self.encode(obs_spatial, aux, obs_polar=obs_polar)
         u1 = target_seq.reshape(-1, self.act_dim)
         if self.policy_type == "unimodal_bc":
-            pred = self.bc_head(cond)
+            pred = self.predict_bc(obs_spatial, aux, obs_polar)
             return torch.mean((pred - u1) ** 2)
+        cond = self.encode(obs_spatial, aux, obs_polar=obs_polar)
+        if self.policy_type == "direct":
+            return torch.mean((self.direct(cond) - u1) ** 2)
         u0 = torch.randn_like(u1)
         tau = torch.rand(u1.shape[0], device=u1.device, dtype=u1.dtype)
         u_tau = (1.0 - tau[:, None]) * u0 + tau[:, None] * u1
@@ -281,10 +322,12 @@ class DCSVFFlowPolicy(nn.Module):
             torch.as_tensor(obs_polar, dtype=torch.float32, device=device).unsqueeze(0)
             if obs_polar is not None else None
         )
-        cond = self.encode(sp_t, aux_t, obs_polar=pol_t)
+        if self.policy_type != "unimodal_bc":
+            cond = self.encode(sp_t, aux_t, obs_polar=pol_t)
 
-        if self.policy_type == "unimodal_bc":
-            u = self.bc_head(cond).reshape(1, self.horizon, 2).cpu().numpy()
+        if self.policy_type in ("unimodal_bc", "direct"):
+            pred = self.predict_bc(sp_t, aux_t, pol_t) if self.policy_type == "unimodal_bc" else self.direct(cond)
+            u = pred.reshape(1, self.horizon, 2).cpu().numpy()
             if n_samples > 1:
                 u = np.repeat(u, n_samples, axis=0)
         else:
@@ -322,6 +365,8 @@ class DCSVFFlowPolicy(nn.Module):
             "policy_type": self.policy_type,
             "scan_size": self.scan_size,
         }
+        if self.context_route != "joint":
+            kwargs["context_route"] = self.context_route
         if self.use_far_polar or self.use_film:
             kwargs.update({
                 "use_far_polar": self.use_far_polar,

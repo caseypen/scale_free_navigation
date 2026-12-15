@@ -19,6 +19,8 @@ outputs/
 *.mp4
 *.gif
 !assets/*.gif
+reports/simulation_study/AGY_PROMPT_ZH.md
+reports/simulation_study/source_data/
 
 # OS & editor junk
 .DS_Store

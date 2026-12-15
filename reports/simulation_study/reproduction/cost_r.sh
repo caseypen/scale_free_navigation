@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -eu
+export PYTHONPATH=. OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 MPLBACKEND=Agg
+python -u -m examples.study_irsim --resume --workers 16 --out runs/study/cost_r --start 864000 --n 32 --courses right_angle braking_turn diagonal_pass barn_static dyna_barn dyna_barn_mixed fast_cut_in crossing --sensors exact_visible --planner-salt 3319 --backend compiled --policies s1_gate s1 cold cold_restart field_gate step1_gate step2_gate coin_gate hybrid dwa
+python -u -m examples.study_irsim --resume --workers 16 --out runs/study/cost_r_bc --start 864000 --n 32 --courses right_angle braking_turn diagonal_pass barn_static dyna_barn dyna_barn_mixed fast_cut_in crossing --sensors exact_visible --planner-salt 3319 --backend compiled --policies s1_gate --ckpt runs/study/ft_bc/s31.pt
+python -u -m examples.study_irsim --resume --workers 16 --out runs/study/cost_r_256 --start 864000 --n 32 --courses right_angle braking_turn diagonal_pass barn_static dyna_barn dyna_barn_mixed fast_cut_in crossing --sensors exact_visible --planner-salt 3319 --backend compiled --policies cold --samples 256
+python -u -m examples.study_irsim --resume --workers 16 --out runs/study/cost_r_320 --start 864000 --n 32 --courses right_angle braking_turn diagonal_pass barn_static dyna_barn dyna_barn_mixed fast_cut_in crossing --sensors exact_visible --planner-salt 3319 --backend compiled --policies cold --samples 320
+python -u -m examples.study_irsim --resume --workers 16 --out runs/study/cost_r_384 --start 864000 --n 32 --courses right_angle braking_turn diagonal_pass barn_static dyna_barn dyna_barn_mixed fast_cut_in crossing --sensors exact_visible --planner-salt 3319 --backend compiled --policies cold --samples 384

@@ -24,7 +24,7 @@ from ..representation import (
 )
 from ..rl import NavigationReward, continuous_discount
 from ..scale_free_mppi import ScaleFreeModalMPPI, ScaleFreeMPPIConfig
-from .irsim_courses import DYNABARN_COURSES, MOTION_COURSES, STRESS_COURSES, make_course
+from .irsim_courses import TURN_CASES, CUT_IN_CASES, DYNABARN_COURSES, MOTION_COURSES, STRESS_COURSES, make_course
 
 ensure_simulators_on_path()
 import irsim  # noqa: E402
@@ -159,6 +159,7 @@ class DCSVFEnv(gym.Env):
         self.obs_vel_noise_std = float(obs_vel_noise_std)
         self.obs_vel_dropout = float(obs_vel_dropout)
         self._command_queue = deque()
+        self.obstacle_commands = None
         self._drop_obs_vel = False
         self.encoding = encoding
         x, y, yaw = self.robot.state.ravel()
@@ -232,7 +233,13 @@ class DCSVFEnv(gym.Env):
             applied = self._command_queue.popleft()
         else:
             applied = executed
-        self.simulator.step((applied * self.drive.command_units)[:, None])
+        command = (applied * self.drive.command_units)[:, None]
+        if self.obstacle_commands is None:
+            self.simulator.step(command)
+        else:
+            # An optional exogenous script is indexed by the elapsed hold count.
+            # Its next velocity is only applied after the ego decision is final.
+            self.simulator.step([command, *self.obstacle_commands(self._steps)])
         self.robot.set_velocity(self.drive.velocity * self.drive.command_units)
         previous = self.previous
         self.previous = executed.copy()
@@ -394,6 +401,7 @@ class CapabilityEnv(gym.Env):
         terminal_hold: float = 0.5,
         phase1_factor: str | None = None,
         universal_dr: bool = False,
+        scale_goal_thresholds: bool = False,
         forward_only_prob: float = 0.0,
         delay_prob: float = 0.0,
         obs_vel_noise_std: float = 0.0,
@@ -413,6 +421,7 @@ class CapabilityEnv(gym.Env):
         self.terminal_hold = terminal_hold
         self.phase1_factor = phase1_factor
         self.universal_dr = bool(universal_dr)
+        self.scale_goal_thresholds = bool(scale_goal_thresholds)
         self.forward_only_prob = float(forward_only_prob)
         self.delay_prob = float(delay_prob)
         self.obs_vel_noise_std = float(obs_vel_noise_std)
@@ -487,6 +496,12 @@ class CapabilityEnv(gym.Env):
                 sensor["number"] = self.lidar_beams
 
         scene["obstacle"] = layout.obstacles
+        if self.scale_goal_thresholds:
+            # IR-SIM's default arrival threshold is an absolute 0.1 m. Preserve
+            # its ratio to body length when performing matched similarity tests.
+            for entity in (robot, *scene["obstacle"]):
+                if not entity.get("static", False):
+                    entity["goal_threshold"] = float(.10 * factor)
         self._world.write_text(yaml.safe_dump(scene))
         simulator = irsim.make(
             str(self._world),
@@ -534,6 +549,11 @@ class CapabilityEnv(gym.Env):
         )
         if "episode_step_limit" in options:
             self._episode.max_steps = options["episode_step_limit"]
+        if "command_delay_steps" in options:
+            delay = options["command_delay_steps"]
+            if not isinstance(delay, (int, np.integer)) or delay < 0:
+                raise ValueError("Expected a nonnegative command delay in holds")
+            self._episode.command_delay_steps = int(delay)
         observation, info = self._episode.reset(seed=int(self.np_random.integers(0, 2**31)))
         return self._mask(observation), {**info, "capability": vars(self.capability).copy()}
 
@@ -541,7 +561,7 @@ class CapabilityEnv(gym.Env):
         observation, reward, terminated, truncated, info = self._episode.step(action)
         info = {
             **info,
-            "is_static_course": self.course not in (*MOTION_COURSES, "dyna_barn", "dyna_barn_mixed"),
+            "is_static_course": self.course not in (*MOTION_COURSES, "dyna_barn", "dyna_barn_mixed", *CUT_IN_CASES[1:], *TURN_CASES),
         }
         return self._mask(observation), reward, terminated, truncated, info
 

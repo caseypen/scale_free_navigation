@@ -29,9 +29,11 @@ dev = ["pytest>=7.4"]
 packages = [
     "scale_free_nav",
     "scale_free_nav.envs",
+    "scale_free_nav.study",
 ]
 
 [tool.setuptools.package-data]
+"scale_free_nav" = ["rect_kernels.cpp"]
 "scale_free_nav.envs" = ["baseline_world.yaml"]
 
 [tool.pytest.ini_options]

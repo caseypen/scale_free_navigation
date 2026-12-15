@@ -1,0 +1,53 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四次相反的决策 · 导航轨迹复盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1300px;padding:3.3vw;background:#f5f6f3;color:#163340;font:15px/1.63 "Noto Sans CJK SC",sans-serif}header,nav,.spread,.readouts,.controls,.meta{display:flex;gap:12px;align-items:center;justify-content:space-between}header{font:600 13px monospace;letter-spacing:1.5px;border-bottom:1px solid #98a8ab;padding-bottom:10px}h1{margin:18px 0 0;letter-spacing:-1px;font:700 clamp(25px,3.6vw,43px) "Noto Serif CJK SC",serif}p{margin:7px 0 17px;color:#496069}
+nav{margin:19px 0;flex-wrap:wrap}button{cursor:pointer;border:1px solid #becacc;background:none;border-radius:7px;color:inherit;padding:10px 15px;font:inherit}button:hover{background:#e1ebe7}nav button{flex:1;white-space:nowrap}button[aria-pressed=true],#go{background:#11394a;color:white;border-color:#11394a}
+#figs{align-items:stretch}article{width:50%;padding:18px;background:#fff;border:1px solid #dce2e0;border-radius:12px}h2{margin:0;font-size:19px}.chip{color:#007567;background:#e0f4e9;padding:4px 9px;border-radius:5px;font-size:14px}.bad{color:#9e3928;background:#f9e8df}svg{width:100%;overflow:hidden}.readouts>div{flex:1;border-top:1px solid #d8e0de;padding-top:9px;font-size:12px;white-space:nowrap;color:#4e6670}.readouts b{display:block;color:#11394a;font:600 16px/1.7 monospace}.controls{margin:20px 0}input{width:100%;min-width:0;accent-color:#007868}#counter{font:15px monospace;min-width:90px;text-align:center}.controls button{white-space:nowrap}.meta{font:14px monospace;margin-bottom:8px;flex-wrap:wrap}#note{font-size:16px;background:#e6edeb;padding:15px 20px;border-left:4px solid #027b6f;margin:15px 0}footer{font-size:13px;color:#49616c;margin-top:13px}#legend{display:flex;gap:22px;flex-wrap:wrap;font-size:13px}.dot{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px}
+@media(max-width:770px){#figs{flex-wrap:wrap}article{width:100%;padding:12px}.controls{gap:5px;flex-wrap:wrap}.controls input{order:1;flex-basis:100%}nav{gap:6px}nav button{padding:6px;font-size:13px}#legend{gap:8px}.readouts{gap:5px}.readouts b{font-size:13px}header{font-size:11px}}
+</style>
+<header><span>LOCAL NAVIGATION　/　IR-SIM</span><span>配对轨迹　01–04</span></header>
+<h1>同一处障碍，两种决策</h1>
+<p>拖动时间轴查看每次控制前的车身位置。两边使用同一布局、初始状态和规划随机种子，先结束的一侧停在终点。</p>
+<nav id="nav"></nav><div class="meta"><span id="case"></span><span id="count"></span></div>
+<section class="spread" id="figs"></section>
+<div class="controls">
+<button id="go">播放</button><button id="prev" aria-label="上一步">−1</button><input type="range" id="time" min="0" step="1" aria-label="控制步"><button id="next" aria-label="下一步">+1</button><span id="counter"></span><button id="event">碰撞前一步</button>
+</div>
+<div id="legend"><span><i class="dot" style="background:#05766f"></i>机器人与已走路径</span><span><i class="dot" style="background:#e46742"></i>运动障碍</span><span><i class="dot" style="background:#465c6b"></i>固定障碍</span><span>◎ 目标</span><span>虚线　余下轨迹，仅供复盘</span></div>
+<div id="note"></div>
+<footer>选取规则　每组按原始日志顺序，分别取左到达右碰撞、左碰撞右到达的第一例。不包含超时等其他配对，案例频数不等于净胜率。坐标按体长 L 归一化，时间单位为 L/V，净空是当前仿真帧完整几何的最小距离。页面展示步末结果，不判定两帧之间的接触。速度指当前纵向速度除以 V，指令是发送给仿真器的归一化纵向指令。轨迹经闭环重跑核对，图形坐标保留四位小数。</footer>
+<script type="application/json" id="data">__TRACES__</script>
+<script>
+const data = JSON.parse(document.getElementById('data').textContent);
+const $=id=>document.getElementById(id), t=$('time');
+let c, idx, timer;
+const titles=['01　分岔 · 门控到达','02　分岔 · 冷启动到达','03　折返 · 包络到达','04　折返 · 让行到达'];
+const notes=['观察首个分岔处的转向和两侧最近净空。门控可以直接执行 Flow 的首条动作，也可拒绝它并调用 MPPI。','这次相同的门控策略发生碰撞。动作网格的四个邻点通过检查，也不能保证未来每一步都能安全通过。','两种控制器共享同一个 BC 权重，传感器延迟四步，并叠加噪声和丢包。可比较障碍折返前的纵向限速时机。','这个相反案例说明，扩张预测区域仍可能在折返时失效。纵向测量误差、延迟和丢包需分别检验。'];
+$('nav').innerHTML=titles.map((a,i)=>'<button onclick="selectCase('+i+')">'+a+'</button>').join('');
+const xy=p=>[(p[0]+.3)*60,(6.8-p[1])*60], pts=ps=>ps.map(p=>xy(p).join(',')).join(' ');
+function poly(p,fill,stroke=fill){return '<polygon points="'+pts(p)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.2"/>'}
+function path(ps,style){return '<polyline points="'+pts(ps)+'" fill="none" '+style+'/>'}
+function frame(r){
+ const k=Math.min(r.steps,+t.value), f=r.frames[k],done=k>=r.steps,bad=r.outcome!=='success';
+ let [x,y]=xy(r.target),trace=r.frames.map(f=>f.xy);
+ const reading=done?'终点':idx<2?(f.s2?'MPPI':'Flow'):(Math.abs(f.command[0]-f.proposal[0])>.0001?'限速':'原指令');
+ return '<article><div class="spread"><h2>'+r.name+'</h2><span class="chip '+(bad?'bad':'')+'">'+(bad?'碰撞':'到达')+' · 第 '+r.steps+' 步</span></div>'+
+ '<svg viewBox="0 0 630 312" role="img" aria-label="'+r.name+' 俯视轨迹">'+
+ r.fixed.map(p=>poly(p,'#465c6b')).join('')+
+ '<circle cx="'+x+'" cy="'+y+'" r="24" stroke="#399377" stroke-dasharray="4 4" fill="#e7f5ee"/><circle cx="'+x+'" cy="'+y+'" r="5" fill="#117663"/>'+
+ path(trace,'stroke="#849b9a" stroke-dasharray="5 4" stroke-width="2"')+
+ path(trace.slice(0,k+1),'stroke="#00776f" stroke-linecap="round" stroke-width="3.5"')+
+ f.movers.map(p=>poly(p,'#eb7544','#b54b2d')).join('')+poly(f.robot,'#038c83ad','#00554d')+
+ '<path d="M24 298 h60 m-60 -4 v8 m60 -8 v8" stroke="#456774" fill="none"/><text x="96" y="304" font-size="16" fill="#456774">1 L</text></svg>'+
+ '<div class="readouts">'+[['当前净空',f.gap.toFixed(3)+' L'],['速度 / 上限',f.speed.toFixed(2)],['纵向指令',done?'—':f.command[0].toFixed(2)],['决策',reading]].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+'</div></article>';
+}
+function draw(){$('figs').innerHTML=c.runs.map(frame).join('');$('counter').textContent=t.value+' / '+t.max+' · '+(t.value*c.runs[0].dt).toFixed(1)+' T*'}
+function jump(){t.value=c.runs.find(r=>r.outcome==='collision').steps-1;draw()}
+function stop(){clearInterval(timer);timer=null;$('go').textContent='播放'}
+function selectCase(i){stop();idx=i;c=data[i];t.max=Math.max(...c.runs.map(r=>r.steps));$('case').textContent=c.course+'  /  '+c.seed+'  /  '+c.split;$('count').textContent='同类配对 '+c.n+' / '+c.total;$('note').textContent=notes[i];Array.from($('nav').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j));jump()}
+t.oninput=()=>{stop();draw()};$('event').onclick=()=>{stop();jump()};
+$('prev').onclick=()=>{stop();t.stepDown();draw()};$('next').onclick=()=>{stop();t.stepUp();draw()};
+$('go').onclick=()=>{if(timer){stop();return}if(t.value===t.max)t.value=0;$('go').textContent='暂停';timer=setInterval(()=>{t.stepUp();draw();if(t.value===t.max)stop()},125)};
+selectCase(0)
+</script></html>
