@@ -463,6 +463,13 @@ def run_trial(
                 trial.risk_q,
             )
             interventions += int(intervened)
+        elif trial.guard == "startup_cap":
+            # Diagnostic control for scripted crossings. Apply after planning,
+            # using only the time since reset, never the mover's state.
+            if now < 1.0 and action[0] > 0.30:
+                action = action.copy()
+                action[0] = 0.30
+                interventions += 1
         elif trial.guard != "none":
             from .risk import guard_action
 

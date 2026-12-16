@@ -1,0 +1,43 @@
+% Manuscript proof. Run python build_draft.py --pdf in this directory.
+\documentclass[11pt,a4paper]{article}
+\usepackage[hmargin=21mm,top=21mm,bottom=21mm,headheight=14pt,headsep=13pt,footskip=27pt]{geometry}
+\usepackage{fontspec,amsmath,unicode-math}
+\setmainfont{Linux Libertine O}
+\setsansfont{TeX Gyre Heros}[Scale=0.89]
+\setmathfont{TeX Gyre Pagella Math}
+\usepackage{graphicx,booktabs,longtable,calc,array,xcolor,etoolbox}
+\usepackage{titlesec,fancyhdr,enumitem}
+\usepackage{hyperref,bookmark}
+\definecolor{navy}{HTML}{152F43}
+\definecolor{teal}{HTML}{006C66}
+\definecolor{muted}{HTML}{536774}
+\hypersetup{colorlinks=true,urlcolor=teal,linkcolor=teal,
+pdftitle={Scale-free robot navigation through dimensionless control-space viability}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\bfseries\color{teal}ROBOT NAVIGATION}
+\fancyhead[R]{\sffamily\small\color{muted}RESEARCH DRAFT\quad / \quad DECEMBER 2026}
+\fancyfoot[L]{\sffamily\small\color{muted}Simulation results \quad / \quad Physical validation pending}
+\fancyfoot[R]{\sffamily\color{teal}\bfseries\thepage}
+\renewcommand{\headrule}{\color{teal}\hrule width\headwidth height0.65pt}
+\setcounter{secnumdepth}{0}
+\titleformat{\section}{\sffamily\bfseries\color{navy}\fontsize{23}{26}\selectfont\raggedright}{}{0pt}{}
+\titleformat{\subsection}{\sffamily\bfseries\color{teal}\fontsize{16}{19}\selectfont}{}{0pt}{}
+\titleformat{\subsubsection}{\sffamily\bfseries\color{navy}\fontsize{13}{16}\selectfont\raggedright}{}{0pt}{}
+\titlespacing*{\section}{0pt}{0pt}{7pt}
+\titlespacing*{\subsection}{0pt}{8pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{7pt}{4pt}
+\setlength\parindent{0pt}
+\setlength\parskip{5pt}
+\emergencystretch=1.8em
+\setkeys{Gin}{width=\linewidth,keepaspectratio}
+\setlength{\tabcolsep}{3pt}
+\providecommand{\pandocbounded}[1]{#1}
+\providecommand{\tightlist}{\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}
+\setlist[enumerate]{leftmargin=1.8em,font=\sffamily\color{teal}\bfseries}
+\AtBeginEnvironment{longtable}{\fontsize{9.2}{11.2}\selectfont\renewcommand{\arraystretch}{1.18}\setlength{\LTpre}{2pt}\setlength{\LTpost}{2pt}}
+\raggedbottom
+\begin{document}
+\fontsize{10.9}{14.1}\selectfont
+\input{body.tex}
+\end{document}

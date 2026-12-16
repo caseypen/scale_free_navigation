@@ -1,0 +1,102 @@
+{
+  "trials": {
+    "barn": 300,
+    "dynabarn": 450,
+    "irsim": 4320,
+    "irsim_discs": 1440,
+    "magrobot": 2400,
+    "irsim_channels": 3888,
+    "magrobot_channels": 1440,
+    "replication": 5184,
+    "extension": 3456,
+    "dynabarn_channels": 540,
+    "timing": 5184,
+    "timing_cap": 3456,
+    "combinations": 864,
+    "crossing": 1600,
+    "replay": 864
+  },
+  "drop2_gain_visible_minus_other_pp": {
+    "exact_tracked": {
+      "point": 41.97530864197532,
+      "lo": 33.02469135802469,
+      "hi": 51.08024691358026,
+      "n": 216,
+      "clusters": 24
+    },
+    "exact_disc_hit": {
+      "point": 0.617283950617284,
+      "lo": -4.320987654320986,
+      "hi": 5.5555555555555545,
+      "n": 216,
+      "clusters": 24
+    }
+  },
+  "crossing": {
+    "archived_distance_floored": 105,
+    "phase_changed_outcome": 177,
+    "independent": {
+      "negative": 102,
+      "negative_success": 0,
+      "never_visible": 9
+    },
+    "phase_shift": {
+      "negative": 102,
+      "negative_success": 11,
+      "never_visible": 44
+    }
+  },
+  "drop2_gain_uncapped_minus_capped_pp": {
+    "nominal": {
+      "point": 34.72222222222222,
+      "lo": 26.38888888888889,
+      "hi": 43.05555555555556,
+      "n": 216,
+      "clusters": 24
+    },
+    "rush": {
+      "point": 48.302469135802475,
+      "lo": 36.7283950617284,
+      "hi": 60.03086419753087,
+      "n": 216,
+      "clusters": 24
+    },
+    "pause": {
+      "point": 27.932098765432094,
+      "lo": 17.746913580246915,
+      "hi": 37.96296296296296,
+      "n": 216,
+      "clusters": 24
+    }
+  },
+  "archived_conf_gated_id_minus_reference_pp": {
+    "nominal_fixed": {
+      "point": 30.416666666666668,
+      "lo": 25.416666666666668,
+      "hi": 35.416666666666664,
+      "n": 720,
+      "clusters": 24
+    },
+    "delay_only": {
+      "point": 0.4166666666666667,
+      "lo": -2.9166666666666665,
+      "hi": 3.611111111111111,
+      "n": 720,
+      "clusters": 24
+    },
+    "naive_joint": {
+      "point": 1.3888888888888888,
+      "lo": -0.6944444444444444,
+      "hi": 3.3333333333333335,
+      "n": 720,
+      "clusters": 24
+    },
+    "oracle_ref": {
+      "point": -0.2777777777777778,
+      "lo": -3.0555555555555554,
+      "hi": 2.5,
+      "n": 720,
+      "clusters": 24
+    }
+  }
+}

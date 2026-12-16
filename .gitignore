@@ -21,6 +21,7 @@ outputs/
 !assets/*.gif
 reports/simulation_study/AGY_PROMPT_ZH.md
 reports/simulation_study/source_data/
+reports/motion_transfer/episodes/
 
 # OS & editor junk
 .DS_Store

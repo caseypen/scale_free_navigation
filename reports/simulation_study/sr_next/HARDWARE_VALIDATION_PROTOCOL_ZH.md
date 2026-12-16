@@ -1,5 +1,7 @@
 # 三实体平台跨 102× 尺度真机验证协议与部署手册（6 mm 磁机器人 · AgileX Limo · AgileX Scout Mini）
 
+> **2026-12-16 更新**　下文保留早期四方法部署设想。文中的机型、尺寸、性能目标和试验数量均需复核。当前版本请以[英文主稿](manuscript/MANUSCRIPT_DRAFT_EN.md)和[实机待办](manuscript/HARDWARE_TODO_ZH.md)为准。暂无实测结果。
+
 > **定位与衔接**：本协议在既有双平台 Sim-to-Real 基础手册（[SIM_TO_REAL_PLAYBOOK_ZH.md](SIM_TO_REAL_PLAYBOOK_ZH.md)）之上，面向 **“单一 `2.28 MB` 冻结物理元先验 + `< 1 MB` 可热插拔安全适配器（`Safe-PPO`）全面超越各领域原生 SOTA”** 的顶刊主线，为三台实体平台——**周老师 6.0 mm 磁控微纳机器人**、**AgileX Limo（0.322 m）**、**AgileX Scout Mini（0.612 m）**——提供可直接进实验室执行的**配对真机评测矩阵、在线安全微调红线、统一日志协议与单核 CPU 实机部署命令**。
 
 ---

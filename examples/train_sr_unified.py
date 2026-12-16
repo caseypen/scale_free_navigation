@@ -67,6 +67,10 @@ def load_four_domains(root: Path, device: str):
 def train_backbone(args):
     device = args.device
     domains, weights, mean, std, hashes = load_four_domains(args.root, device)
+    drop = getattr(args, "drop_channel", None)
+    if drop is not None:
+        for spatial, *_ in domains:
+            spatial[:, drop].zero_()
     b_sizes = [154, 128, 128, 102]  # sum = 512 (30%, 25%, 25%, 20%)
     assert sum(b_sizes) == 512
     args.out.mkdir(parents=True, exist_ok=True)
@@ -105,11 +109,18 @@ def train_backbone(args):
                 losses.append(lv)
                 print(f"[backbone {args.route} s{seed}] step {step}/{args.steps} loss={lv:.5f} ({perf_counter()-t0:.1f}s)", flush=True)
 
-        path = args.out / f"backbone_{args.route}_s{seed}.pt"
+        label = args.route
+        if drop is not None:
+            # Fold the input mask into the first convolution for deployment.
+            # This leaves the independent controller screen's field intact.
+            ema.encoder.spatial[0].weight[:, drop].zero_()
+            label += f"_drop{drop}"
+        path = args.out / f"backbone_{label}_s{seed}.pt"
         ema.save(path)
         meta = dict(
             stage="backbone",
             route=args.route,
+            drop_channel=drop,
             seed=seed,
             steps=args.steps,
             batch=512,
@@ -278,12 +289,16 @@ def main():
     p.add_argument("--out", type=Path, default=Path("runs/study/sr_unified"))
     p.add_argument("--cf-dir", type=Path, default=Path("runs/study/sr_cf_data"))
     p.add_argument("--route", choices=("field", "joint"), default="field")
+    p.add_argument("--drop-channel", type=int, choices=range(4),
+                   help="Mask a field channel in the backbone during training and inference")
     p.add_argument("--seeds", nargs="+", type=int, default=list(SEEDS))
     p.add_argument("--steps", type=int, default=4000)
     p.add_argument("--vor-steps", type=int, default=600)
     p.add_argument("--lr", type=float, default=4e-4)
     p.add_argument("--device", default="cuda")
     a = p.parse_args()
+    if a.drop_channel is not None and a.stage != "backbone":
+        p.error("--drop-channel produces standalone backbone checkpoints only")
     torch.set_num_threads(1)
     if a.stage == "backbone":
         train_backbone(a)

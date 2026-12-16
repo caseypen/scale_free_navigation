@@ -176,7 +176,7 @@ def _eval_batch_worker(job: dict) -> list[dict]:
         env = gym.wrappers.TimeLimit(base, max_episode_steps=cfg["env"]["max_episode_steps"])
         vel_mode = "none"
     else:
-        sc = STRESS_SUITE[scenario_name]
+        sc = job["spec"] if "spec" in job else STRESS_SUITE[scenario_name]
         base = make_magrobot_stress_env(
             is_static=sc["is_static"],
             obstacle_num=sc["obstacle_num"],

@@ -281,7 +281,7 @@ def _stopping_distance_L(drive: DimensionlessDrive, v0: float, tau_cmd_star: flo
     return float(v0 * (tau_cmd_star + drive.linear_lag) + (v0 * v0) / (2.0 * max(drive.braking, 0.15)))
 
 
-def _scaling_worker(job):
+def _scaling_worker(job, *, independent_distance=False, phase_jitter=0.0):
     platform, ep_idx, seed = job
     rng = np.random.default_rng(seed)
 
@@ -324,9 +324,14 @@ def _scaling_worker(job):
     v0 = float(rng.uniform(0.70, 0.96))
     d_stop_L = _stopping_distance_L(drive, v0, tau_cmd_star)
 
-    # Sample available distance at first unoccluded sight so delta_d_star spans [-0.55, +1.65]
-    delta_d_star = float(rng.uniform(-0.55, 1.65))
-    d_avail_L = max(0.35, d_stop_L + delta_d_star)
+    if independent_distance:
+        # Draw center-line separation before consulting the braking proxy.
+        d_avail_L = float(rng.uniform(0.35, 2.55))
+        delta_d_star = d_avail_L - d_stop_L
+    else:
+        # Preserve the historical generator and its pre-floor feature for replay.
+        delta_d_star = float(rng.uniform(-0.55, 1.65))
+        d_avail_L = max(0.35, d_stop_L + delta_d_star)
     # Build a crisp occluded dynamic cut-in corridor in dimensionless units (L, T*)
     # Walls form a corridor up to x = x_gate - 0.55, hiding a perpendicular fast mover until x_reveal!
     x_gate = 2.6 + d_avail_L
@@ -336,8 +341,10 @@ def _scaling_worker(job):
     sign = 1.0 if rng.random() < 0.5 else -1.0
     # Time for robot at v0 to reach conflict entry (x_gate - 0.5 - obs_r) from x_reveal
     t_hit = max(0.4, (d_avail_L) / max(v0, 0.3))
-    # Mover arrives synchronously at y=0 right when robot reaches x_gate
-    obs_pos = np.array([x_gate, -sign * obs_vy * (t_hit + (x_reveal - 0.0) / v0)], dtype=float)
+    # The nominal arrival assumes constant initial ego speed. Offset only
+    # crossing phase in the paired challenge, sharing all earlier RNG draws.
+    offset = float(rng.uniform(-phase_jitter, phase_jitter)) if phase_jitter else 0.0
+    obs_pos = np.array([x_gate, -sign * obs_vy * (t_hit + x_reveal / v0 + offset)], dtype=float)
     obs_vel = np.array([0.0, sign * obs_vy], dtype=float)
 
     # Corridor walls (occluding the cross-traffic until x >= x_reveal)
@@ -370,10 +377,14 @@ def _scaling_worker(job):
     collided = False
     arrived = False
     steps = 0
+    reveal = None
 
     for step in range(130):
         # Mover is visible once robot passes occlusion line x_reveal (with slight sensor noise)
         mover_visible = (state[0] >= x_reveal) and (abs(obs_pos[1]) <= 4.5)
+        if independent_distance and mover_visible and reveal is None:
+            reveal = dict(t_star=step * dt_star, distance_L=float(x_gate - state[0]),
+                          speed_star=float(state[3]), y_L=float(obs_pos[1]))
         obs_buf.append((obs_pos.copy() if mover_visible else np.array([99.0, 99.0]), obs_vel.copy()))
         delayed_p, delayed_v = obs_buf[0]
 
@@ -456,6 +467,9 @@ def _scaling_worker(job):
         tau_cmd_star=float(tau_cmd_star),
         arrived=arrived, collided=collided, swept_clear=swept_clear,
         min_clr_L=float(min_clr), s2_rate=float(ctrl.s2_triggers / max(1, steps)),
+        **(dict(phase_star=offset, v0_star=v0, radius_L=obs_r, speed_y_star=sign * obs_vy,
+                braking=drive.braking, lag=drive.linear_lag, reveal=reveal)
+           if independent_distance else {}),
     )
 
 

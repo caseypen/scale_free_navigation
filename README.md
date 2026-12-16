@@ -2,6 +2,10 @@
 
 A dual-horizon $\Pi$-FiLM navigation model evaluated in simulation with rectangular footprints. The benchmarks include a conditioned flow, deterministic policies, and sampling-based controllers.
 
+**Research manuscript (2026-12-16)** · [English PDF](reports/simulation_study/sr_next/manuscript/MANUSCRIPT_DRAFT_EN.pdf) · [Editable manuscript](reports/simulation_study/sr_next/manuscript/MANUSCRIPT_DRAFT_EN.md) · [实机待办与排程](reports/simulation_study/sr_next/manuscript/HARDWARE_TODO_ZH.md). All measured results are from simulation. The hardware protocol is prospective.
+
+**DCSVF-VFG manuscript audit (2026-12-16)** · [Findings and recommended experiments](reports/motion_transfer/README.md) · [Approach speed and braking input](reports/motion_transfer/timing.pdf) · [Transfer across simulators](reports/motion_transfer/transfer.pdf) · [Source data and reproduction](reports/motion_transfer/REPRODUCE.md). The audit covers 35,386 additional simulations and distinguishes the current manuscript model from the earlier v4 demonstrations below.
+
 **Simulation study (2026-12-13)** · [中文 PDF](reports/simulation_study/STUDY_ZH.pdf) · [Manuscript figure](reports/simulation_study/figures/main_figure.pdf) · [中文研究报告](reports/simulation_study/FINISHING_REPORT_ZH.md) · [Source data and reproduction](reports/simulation_study/reproduction/README_ZH.md) · [Protocol](reports/simulation_study/protocol_zh.md). Controller timings exclude sensing and actuation. Inputs vary by experiment, including simulated externally tracked obstacles. The size range describes simulations. Hardware transfer remains open.
 
 <p align="center">
