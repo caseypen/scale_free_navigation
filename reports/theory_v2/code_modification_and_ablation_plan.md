@@ -1,6 +1,6 @@
 # 代码修改意见 & 动/静障碍物与分辨率消融实验设计
 
-> **目标**：将 [scale_free_viability_theory.md](file:///Users/peng/scale_free_navigation/scale_free_nav/docs/scale_free_viability_theory.md) 中的核心理论升级精确落回 `scale_free_nav` 代码库，保持对旧 `4×11×11` 权重的 **100% 向后兼容**，并设计一组零废话、直接能放进顶刊主文/补充材料的 **动/静障碍物分离 + 动作网格分辨率 + 闭式 Lipschitz 证书** 消融实验方案。
+> **目标**：将 [scale_free_viability_theory.md](file:///Users/peng/scale_free_navigation/reports/theory_v2/scale_free_viability_theory.md) 中的核心理论升级精确落回 `scale_free_nav` 代码库，保持对旧 `4×11×11` 权重的 **100% 向后兼容**，并设计一组零废话、直接能放进顶刊主文/补充材料的 **动/静障碍物分离 + 动作网格分辨率 + 闭式 Lipschitz 证书** 消融实验方案。
 
 ---
 
