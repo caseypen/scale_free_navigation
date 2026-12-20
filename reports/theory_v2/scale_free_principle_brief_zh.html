@@ -3308,9 +3308,16 @@
           （A、B）目标从左前方切换至右急弯时，金色高推进山脊自动按机器人真实转弯动力学翻折至对应象限；（C、D）将 F₂ &lt; 0 的制动必撞区（红斜线）直接叠加在 F₃ 上，贪心直冲指令被立刻剔除，<strong>兼顾安全与最高目标推进的最优机动 u★ 肉眼即可一目了然！</strong>
         </figcaption>
       </figure>
+      <div class="callout callout-teal">
+        <strong>架构升华 · 安全基底与任务意图的彻底解耦（一键推广至轨迹追踪）：</strong>
+        <strong>前三层（F₀, F₁, F₂）</strong>构成与具体任务无关的<strong>跨尺度通用物理安全基底（一字不改）</strong>；<strong>第四层（F₃）</strong>则是可插拔的无量纲任务意图界面——
+        ① <strong>点目标导航</strong>：接入局部目标推进 <em>F</em><sub>prog</sub>；
+        ② <strong>路径 / 轨迹追踪（Path / Trajectory Tracking）</strong>：零重训可直接换为沿参考路径的无量纲前瞻点 <em>g</em>*(<em>s</em> + <em>L</em><sub>look</sub>*)，或直接把 F₃ 替换为无量纲切向推进减横向偏航误差
+        <span class="eq-inline"><i>F</i><sub>track</sub>(<i>u</i>) = clip(Δ<i>s</i><sub>ref</sub>*/<i>T</i><sub>H</sub> − λ<sub>e</sub><i>e</i><sub>⊥</sub>* − λ<sub>ψ</sub>(1−cosΔψ), −1, 1)</span>
+        （带时间戳追踪则度量 <em>t</em>* + <em>T</em><sub>H</sub> 时刻参考点误差缩减），严格保留 800× 尺度不变性；
+        ③ <strong>自主探索</strong>：接入未知前沿信息增益。整套方法由此升维为<strong>跨尺度、跨任务的通用具身运动表征界面</strong>。
+      </div>
     </section>
-
-    <!-- ==================== SECTION 4 ==================== -->
     <section class="card-sec" id="sec4">
       <div class="sec-header">
         <span class="sec-tag">§ 4</span>
@@ -3374,7 +3381,8 @@
       <div class="callout callout-blue">
         <strong>配对通道消融实证（纯神经 System-1，0% MPPI，见 <code>motion_transfer/conditions.csv</code>）：</strong>
         ① 在<strong>高速动态贴身弯道（IR-SIM）</strong>中，完整 4 通道为 <strong>19.75%</strong>，仅删 <strong>F₁（瞬时 CBF）暴跌至 3.86%</strong>、仅删 <strong>F₂（制动场）暴跌至 7.25%</strong>——证明高速近身避障时“瞬时远离梯度 F₁”与“制动预判 F₂”缺一不可；
-        ② 在<strong>低速极低惯性 6 mm 磁控</strong>上，仅删 F₁ 几乎无损（58.75% → 60.42%），但仅删 F₂ 崩盘至 <strong>10.00%</strong>——证明不同物理区制下两层各司其职、互为补充。
+        ② 在<strong>低速极低惯性 6 mm 磁控</strong>上，仅删 F₁ 几乎无损（58.75% → 60.42%），但仅删 F₂ 崩盘至 <strong>10.00%</strong>——证明不同物理区制下两层各司其职、互为补充。<br/>
+        <strong>前瞻极简性检验（P3 消融）：</strong>无论如何升级安全层，<strong>F₀（本体可达）</strong>与<strong>F₃（任务意图）</strong>因正交性均不可省；当 F₂ 升级为投影备份场 F₂<sup>proj</sup> 后，将直接检验<strong>极简 3 层 <code>[F₀, F₂^proj, F₃]</code></strong>（统一安全层）与<strong>双安全层 <code>[F₀, F₂^zero, F₂^proj, F₃]</code></strong>（显式区分“轻松刹停”与“必须投影绕避”防盲目激进）谁更具优势。
       </div>
 
       <h3>4.3 三大深层理论支柱：从“表征维数坍缩”到“双系统数学必然性”</h3>
@@ -4044,6 +4052,10 @@
       </figure>
 
       <h3>6.2 最新讨论确定的分步优化 TODO 计划</h3>
+      <div class="callout callout-amber" style="margin-top:8px;">
+        <strong>顶刊闭环收口原则（聚焦高 ROI，拒绝无止境仿真堆料）：</strong>
+        表征理论主体已完备，本轮实验室仿真消融（Step 1–3）的目标是<strong>快速锁定唯一冻结 v2 模型</strong>；决定顶级期刊档次的真正决胜点聚焦于最后两块硬骨头：<strong>① 遮挡前沿感知（空路口不减速、真盲弯自动减速，补齐唯一真算法短板）</strong> 与 <strong>② 三至四台实机零样本闭环及跨尺度相图坍缩</strong>。
+      </div>
       <div class="todo-grid">
         <div class="todo-card">
           <div class="todo-head">
