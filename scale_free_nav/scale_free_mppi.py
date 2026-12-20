@@ -18,7 +18,13 @@ import numpy as np
 from . import native
 from .dynamics import DimensionlessDrive
 from .geometry import PolygonFootprint
-from .representation import Observation
+from .representation import (
+    Observation,
+    _batch_box_or_poly_terms,
+    _conformal_radius,
+    _project_kinematic_scalar,
+    hocbf_safe_closing_speed,
+)
 
 
 @dataclass(frozen=True)
@@ -64,6 +70,21 @@ class ScaleFreeMPPIConfig:
     w_ang: float = 0.06                # Angular effort penalty
     w_rev: float = 0.22                # Mild preference for forward over reverse (when bidirectional)
     w_speed: float = 0.12              # Mild incentive to avoid zero-speed stalling far from goal
+    # Unified theory-v2 static/dynamic conformal margin mode ("legacy" keeps exact BR-V8.6)
+    dyn_margin_mode: str = "legacy"    # "legacy" | "unified"
+    static_extra_buffer: float = 0.0   # Extra buffer on BOTH static & dynamic obstacles (D1)
+    dyn_const_buffer: float = 0.0      # Dynamic-only constant buffer Delta_dyn (D2)
+    dyn_conformal_q: float = 0.0       # 2D dimensionless split-conformal quantile q_{1-alpha} (D3/D4)
+    obs_packet_age: float = 0.0        # Packet age a*
+    dt_ref_star: float = 0.15          # Reference step delta* in conformal formula
+    dyn_conformal_t_cap: float | None = None
+    dyn_conformal_cap: float | None = None
+    # P4: Dimensionless closed-form HOCBF-projected rollout sampling (0.0 = disabled / legacy)
+    proj_frac: float = 0.0             # Fraction of rollout samples to project (e.g. 0.50)
+    proj_horizon: int = 4              # Number of initial horizon segments to project
+    proj_hocbf_scale: float = 0.85     # HOCBF deceleration safety factor
+    proj_cbf_margin: float = 0.035     # Dimensionless HOCBF clearance margin (in L)
+    proj_weights: tuple[float, float] = (1.0, 0.35)
 
 
 def _solve_rc_propess_weights(costs: np.ndarray, ess_ratio: float, lam_min: float, lam_max: float) -> tuple[np.ndarray, float]:
@@ -238,9 +259,18 @@ class ScaleFreeModalMPPI:
         t_brk, _ = self._brake_horizon(drive)
         total_t = horizon_t + max(t_brk, self.cfg.multibackup_horizon, 3.0 * dt_ref)
         max_obs_v = float(np.max(np.linalg.norm(vels, axis=-1))) if len(vels) else 0.0
+        extra_pad = self.cfg.static_extra_buffer + self.cfg.dyn_const_buffer
+        if self.cfg.dyn_conformal_q > 0.0:
+            t_max_eff = total_t + self.cfg.obs_packet_age
+            if self.cfg.dyn_conformal_t_cap is not None:
+                t_max_eff = min(t_max_eff, float(self.cfg.dyn_conformal_t_cap))
+            r_max = 0.5 * self.cfg.dyn_conformal_q * t_max_eff * (t_max_eff + self.cfg.dt_ref_star)
+            if self.cfg.dyn_conformal_cap is not None:
+                r_max = min(r_max, float(self.cfg.dyn_conformal_cap))
+            extra_pad += r_max
         max_reach = (
             fp.circumradius + total_t * (1.0 + max_obs_v)
-            + obs.safety_clearance + self.cfg.ray_margin + self.cfg.dyn_buffer_L + 0.65 + 0.35
+            + obs.safety_clearance + self.cfg.ray_margin + self.cfg.dyn_buffer_L + extra_pad + 0.65 + 0.35
         )
         keep = np.sum(pts * pts, axis=-1) <= max_reach * max_reach
         return (
@@ -260,11 +290,21 @@ class ScaleFreeModalMPPI:
         obs_accel: np.ndarray | None = None,
         obs_tube: np.ndarray | None = None,
     ) -> np.ndarray:
-        """BR-V8.6 per-ray dimensionless dynamic buffer + quadratic acceleration uncertainty (0 for static rays)."""
+        """BR-V8.6 (legacy) or unified theory-v2 dynamic ray padding (0 for static rays)."""
         cfg = self.cfg
         if not np.any(is_dyn):
             return np.zeros_like(obs_speed)
         tube_term = obs_tube if obs_tube is not None else 0.0
+        if cfg.dyn_margin_mode == "unified":
+            r_conf = _conformal_radius(
+                t_now,
+                dyn_conformal_q=cfg.dyn_conformal_q,
+                obs_packet_age=cfg.obs_packet_age,
+                dt_ref_star=cfg.dt_ref_star,
+                dyn_conformal_t_cap=cfg.dyn_conformal_t_cap,
+                dyn_conformal_cap=cfg.dyn_conformal_cap,
+            )
+            return np.where(is_dyn, cfg.dyn_const_buffer + r_conf + tube_term, tube_term)
         if for_screen:
             if obs_accel is not None:
                 # Exact BR-V8.6 dimensionless backup inflation: 0.19 L + tube* + min(0.60 L, 0.5 * a* * t*^2)
@@ -327,8 +367,9 @@ class ScaleFreeModalMPPI:
         state = np.zeros((N, 5), dtype=float)
         state[:, 3:] = obs.velocity
 
-        safety = obs.safety_clearance + cfg.ray_margin
+        safety = obs.safety_clearance + cfg.ray_margin + cfg.static_extra_buffer
         min_clr = np.full(N, np.inf)
+        min_phys_clr = np.full(N, np.inf)
         clr_pen = np.zeros(N, dtype=float)
         br3_pen = np.zeros(N, dtype=float)
         elapsed = 0.0
@@ -365,17 +406,18 @@ class ScaleFreeModalMPPI:
             hard_d = raw_d - (safety + dyn_pad[None, :])
             return hard_d, raw_d, lx, ly, cc, ss
 
-        def step_clearances(st: np.ndarray, t_now: float) -> np.ndarray:
-            hard_d, _, _, _, _, _ = step_clearances_full(st, t_now)
-            return np.min(hard_d, axis=-1)
+        def step_clearances(st: np.ndarray, t_now: float) -> tuple[np.ndarray, np.ndarray]:
+            hard_d, raw_d, _, _, _, _ = step_clearances_full(st, t_now)
+            return np.min(hard_d, axis=-1), np.min(raw_d - safety, axis=-1)
 
         def check_clr(st, t_now, weight_soft: bool):
-            nonlocal min_clr, clr_pen, br3_pen
+            nonlocal min_clr, min_phys_clr, clr_pen, br3_pen
             if not has_pts:
                 return
             hard_d, raw_d, lx, ly, cc, ss = step_clearances_full(st, t_now)
             step_min = np.min(hard_d, axis=-1)
             min_clr = np.minimum(min_clr, step_min)
+            min_phys_clr = np.minimum(min_phys_clr, np.min(raw_d - safety, axis=-1))
             if weight_soft:
                 if not has_dyn:
                     margin_def = np.maximum(0.0, cfg.clr_band - np.maximum(step_min, 0.0))
@@ -407,18 +449,110 @@ class ScaleFreeModalMPPI:
                         max_dyn_def = np.max(dyn_def, axis=-1)
                         br3_pen += max_dyn_def * max_dyn_def
 
+        controls_eff = controls.copy()
+        do_proj = (cfg.proj_frac > 0.0) and (N > 2) and (cfg.proj_horizon > 0) and has_pts
+        n_keep = max(2, N - int(round(N * cfg.proj_frac))) if do_proj else N
+        proj_h = min(int(cfg.proj_horizon), H) if do_proj else 0
         if (native.active() and fp.axis_aligned_box is not None and has_pts
                 and np.ndim(safety) == 0 and waypoints is None):
-            end_state, mid_xy, min_clr, clr_pen, br3_pen = native.rollout(
-                self, drive, fp, obs, controls, pts, vels, obs_speed, is_dyn,
-                dt_sched, obs_accel, obs_tube, min_v,
+            proj_cfg = None
+            if do_proj and n_keep < N:
+                proj_cfg = np.array(
+                    [
+                        float(n_keep),
+                        float(proj_h),
+                        float(min_v),
+                        float(cfg.proj_hocbf_scale),
+                        float(cfg.proj_cbf_margin),
+                        float(cfg.proj_weights[0]),
+                        float(cfg.proj_weights[1]),
+                        float(fp.circumradius),
+                    ],
+                    dtype=float,
+                )
+            end_state, mid_xy, min_clr, clr_pen, br3_pen, min_phys_clr, controls_eff = native.rollout(
+                self, drive, fp, obs, controls_eff, pts, vels, obs_speed, is_dyn,
+                dt_sched, obs_accel, obs_tube, min_v, proj_cfg=proj_cfg,
             )
         else:
+            inv_w0 = 1.0 / float(cfg.proj_weights[0])
+            inv_w1 = 1.0 / float(cfg.proj_weights[1])
+            ell_body = 0.5 * float(fp.circumradius)
             for t in range(H):
-                u_t = controls[:, t, :]
                 dt_t = float(dt_sched[t])
                 n_sub = max(cfg.substeps, int(np.ceil(dt_t / 0.14)))
                 dt_sub = dt_t / n_sub
+                if do_proj and t < proj_h and n_keep < N:
+                    # Reference Python HOCBF projection matching C++17 project_rollout_cmd (<1e-12)
+                    st_p = state[n_keep:]
+                    r_n = len(st_p)
+                    pts_t = pts + elapsed * vels
+                    dx = pts_t[None, :, 0] - st_p[:, None, 0]
+                    dy = pts_t[None, :, 1] - st_p[:, None, 1]
+                    cc_p = np.cos(st_p[:, 2])[:, None]
+                    ss_p = np.sin(st_p[:, 2])[:, None]
+                    lpts = np.stack((cc_p * dx + ss_p * dy, -ss_p * dx + cc_p * dy), axis=-1)
+                    lvel = np.stack(
+                        (
+                            cc_p * vels[None, :, 0] + ss_p * vels[None, :, 1],
+                            -ss_p * vels[None, :, 0] + cc_p * vels[None, :, 1],
+                        ),
+                        axis=-1,
+                    )
+                    dyn_pad0 = self._dynamic_ray_inflation(
+                        obs_speed, is_dyn, elapsed + dt_sub, for_screen=False, obs_accel=obs_accel, obs_tube=obs_tube,
+                    )
+                    pad_vec = np.broadcast_to(safety + dyn_pad0, (len(pts),)).astype(float)
+                    eff_clr, a_raw, v_obs_r = _batch_box_or_poly_terms(drive, fp, lpts, lvel, pad_vec)
+                    v_fwd = np.maximum(st_p[:, 3:4], 0.0)
+                    l_look = ell_body + v_fwd * (0.5 * float(drive.linear_lag) + v_fwd / (2.5 * float(drive.braking)))
+                    r_norm = np.hypot(lpts[..., 0], lpts[..., 1]) + 1e-6
+                    front_flat = (a_raw[..., 0] < -0.5) & (lpts[..., 0] > 0.0) & (v_fwd > 0.05)
+                    a_steer = a_raw.copy()
+                    a_steer[..., 1] = np.where(front_flat, -float(drive.turn) * l_look * (lpts[..., 1] / r_norm), a_raw[..., 1])
+                    v_safe, _ = hocbf_safe_closing_speed(
+                        drive, a_raw, eff_clr, dt_hold=dt_t, safety_scale=cfg.proj_hocbf_scale
+                    )
+                    b_mat = v_obs_r + v_safe - float(cfg.proj_cbf_margin)
+                    u_seg = controls_eff[n_keep:, t, :]
+                    u_seg[:, 0] = np.clip(u_seg[:, 0], float(min_v), 1.0)
+                    u_seg[:, 1] = np.clip(u_seg[:, 1], -1.0, 1.0)
+                    m0_mat = np.einsum("rmi,ri->rm", a_steer, u_seg) + b_mat
+                    viol_idx = np.flatnonzero(np.min(m0_mat, axis=-1) < 0.0)
+                    for r_i in viol_idx:
+                        m_row = m0_mat[r_i]
+                        idx_k = np.argsort(m_row, kind="stable")[:4] if len(m_row) > 4 else np.arange(len(m_row))
+                        a_s = a_steer[r_i, idx_k]
+                        b_s = b_mat[r_i, idx_k]
+                        u0, u1 = float(u_seg[r_i, 0]), float(u_seg[r_i, 1])
+                        uo0, uo1 = u0, u1
+                        n_c = len(idx_k)
+                        ih0, ih1 = [0.0] * n_c, [0.0] * n_c
+                        iu0, iu1 = 0.0, 0.0
+                        for _ in range(3):
+                            for m_i in range(n_c):
+                                y0, y1 = u0 + ih0[m_i], u1 + ih1[m_i]
+                                a0, a1 = float(a_s[m_i, 0]), float(a_s[m_i, 1])
+                                val = a0 * y0 + a1 * y1 + float(b_s[m_i])
+                                if val < 0.0:
+                                    den = a0 * a0 * inv_w0 + a1 * a1 * inv_w1 + 1e-9
+                                    st_p_val = val / den
+                                    un0, un1 = y0 - st_p_val * (inv_w0 * a0), y1 - st_p_val * (inv_w1 * a1)
+                                else:
+                                    un0, un1 = y0, y1
+                                ih0[m_i], ih1[m_i] = y0 - un0, y1 - un1
+                                u0, u1 = un0, un1
+                            yb0, yb1 = u0 + iu0, u1 + iu1
+                            un0, un1 = _project_kinematic_scalar(yb0, yb1, float(min_v), False, None)
+                            iu0, iu1 = yb0 - un0, yb1 - un1
+                            u0, u1 = un0, un1
+                        sh = float(np.hypot(u0 - uo0, u1 - uo1))
+                        if sh > 0.90:
+                            sc = 0.90 / sh
+                            u0, u1 = _project_kinematic_scalar(uo0 + sc * (u0 - uo0), uo1 + sc * (u1 - uo1), float(min_v), False, None)
+                        u_seg[r_i, 0], u_seg[r_i, 1] = u0, u1
+                    controls_eff[n_keep:, t, :] = u_seg
+                u_t = controls_eff[:, t, :]
                 for s_i in range(n_sub):
                     state = drive.step(state, u_t, dt_sub)
                     elapsed += dt_sub
@@ -456,13 +590,18 @@ class ScaleFreeModalMPPI:
                     b_u = np.repeat(np.asarray(b_targets, dtype=float)[None, :, :], N, axis=0).reshape(N * P, 2)
                     b_st = np.repeat(state[:, None, :], P, axis=1).reshape(N * P, 5)
                     b_min = np.full(N * P, np.inf, dtype=float)
+                    b_phys_min = np.full(N * P, np.inf, dtype=float)
                     t_b = elapsed
                     for _ in range(n_brk):
                         b_st = drive.step(b_st, b_u, dt_brk)
                         t_b += dt_brk
-                        b_min = np.minimum(b_min, step_clearances(b_st, t_b))
+                        c_conf, c_phys = step_clearances(b_st, t_b)
+                        b_min = np.minimum(b_min, c_conf)
+                        b_phys_min = np.minimum(b_phys_min, c_phys)
                     best_backup = np.max(b_min.reshape(N, P), axis=1)
+                    best_phys_backup = np.max(b_phys_min.reshape(N, P), axis=1)
                     min_clr = np.minimum(min_clr, best_backup)
+                    min_phys_clr = np.minimum(min_phys_clr, best_phys_backup)
 
         # Strictly dimensionless cost assembly (units: L and T = L / v_max)
         target = obs.goal if guide_goal is None else np.asarray(guide_goal, dtype=float)
@@ -491,24 +630,34 @@ class ScaleFreeModalMPPI:
             cost += cfg.w_dyn_br3 * (br3_pen / H)
         viol = np.maximum(0.0, -min_clr)
         unsafe = min_clr < 0.0
-        cost += np.where(unsafe, cfg.w_coll * (1.0 + 12.0 * viol), 0.0)
+        if cfg.dyn_margin_mode == "unified":
+            phys_viol = np.maximum(0.0, -min_phys_clr)
+            phys_unsafe = min_phys_clr < 0.0
+            # Lexicographic penalty separation: real physical static/mover collision strictly
+            # outweighs virtual dynamic conformal halo penetration (prevents wall-slamming!).
+            cost += np.where(phys_unsafe, 5.0 * cfg.w_coll * (1.0 + 12.0 * phys_viol), 0.0)
+            cost += np.where(unsafe, cfg.w_coll * (0.25 + 3.0 * viol), 0.0)
+        else:
+            cost += np.where(unsafe, cfg.w_coll * (1.0 + 12.0 * viol), 0.0)
 
-        # Smoothness & effort
-        du0 = controls[:, 0, :] - prev_u[None, :]
-        du = np.diff(controls, axis=1)
+        # Smoothness & effort (computed on ACTUAL executed/projected controls_eff!)
+        du0 = controls_eff[:, 0, :] - prev_u[None, :]
+        du = np.diff(controls_eff, axis=1)
         smooth = (np.sum(du0 * du0, axis=-1) + np.sum(du * du, axis=(1, 2))) / H
         cost += cfg.w_smooth * smooth
-        cost += cfg.w_ang * np.mean(controls[..., 1] ** 2, axis=-1)
+        cost += cfg.w_ang * np.mean(controls_eff[..., 1] ** 2, axis=-1)
         if min_v < 0.0:
-            cost += cfg.w_rev * np.mean(np.maximum(0.0, -controls[..., 0]) ** 2, axis=-1)
+            cost += cfg.w_rev * np.mean(np.maximum(0.0, -controls_eff[..., 0]) ** 2, axis=-1)
         if true_g_dist0 > 0.65:
-            cost += cfg.w_speed * np.mean(np.maximum(0.0, 0.35 - np.abs(controls[..., 0])), axis=-1)
+            cost += cfg.w_speed * np.mean(np.maximum(0.0, 0.35 - np.abs(controls_eff[..., 0])), axis=-1)
 
         return {
             "cost": cost,
             "min_clr": min_clr,
+            "min_phys_clr": min_phys_clr,
             "clear": ~unsafe,
             "end_state": end_state,
+            "controls": controls_eff,
         }
 
     def certify_sequence(
@@ -600,7 +749,7 @@ class ScaleFreeModalMPPI:
         t_bak = max(t_brk, float(self.cfg.multibackup_horizon), 3.0 * float(dt_sim_star)) if has_dyn else t_brk
         n_bak = max(n_brk, 6, int(np.ceil(t_bak / 0.16))) if has_dyn else max(n_brk, 6)
         n_step1 = max(2, int(np.ceil(float(dt_sim_star) / 0.10)))
-        safety = obs.safety_clearance + self.cfg.ray_margin
+        safety = obs.safety_clearance + self.cfg.ray_margin + self.cfg.static_extra_buffer
         b_targets = (
             self._backup_policy_targets(float(min_linear_command))
             if has_dyn else np.zeros((1, 2), dtype=float)
@@ -632,47 +781,64 @@ class ScaleFreeModalMPPI:
             coverage_pad = np.zeros(len(pts), dtype=float)
         step1_dyn_pad = np.where(is_dyn, 0.015, 0.0)
 
-        def eval_multibackup(cmds: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        def eval_multibackup(cmds: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
             M = len(cmds)
             st = np.zeros((M, 5), dtype=float)
             st[:, 3:] = obs.velocity
             st_zoh = st.copy()
             step1_min = np.full(M, np.inf, dtype=float)
+            step1_phys = np.full(M, np.inf, dtype=float)
             elapsed = 0.0
 
-            def clr_vec(s_cur: np.ndarray, t_cur: float, *, use_screen_pad: bool) -> np.ndarray:
+            def clr_vec(s_cur: np.ndarray, t_cur: float, *, use_screen_pad: bool) -> tuple[np.ndarray, np.ndarray]:
                 p_now = pts + t_cur * vels
                 off = p_now[None, :, :] - s_cur[:, None, :2]
                 cc = np.cos(s_cur[:, 2])[:, None]
                 ss = np.sin(s_cur[:, 2])[:, None]
                 lx = cc * off[..., 0] + ss * off[..., 1]
                 ly = -ss * off[..., 0] + cc * off[..., 1]
-                if use_screen_pad:
+                if use_screen_pad or self.cfg.dyn_margin_mode == "unified":
                     dyn_pad = self._dynamic_ray_inflation(
-                        obs_speed, is_dyn, t_cur, for_screen=True, obs_accel=acc, obs_tube=coverage_pad,
+                        obs_speed,
+                        is_dyn,
+                        t_cur,
+                        for_screen=use_screen_pad,
+                        obs_accel=acc,
+                        obs_tube=(
+                            coverage_pad
+                            if (use_screen_pad or tube is not None)
+                            else 0.5 * coverage_pad
+                        ),
                     )
                 else:
                     acc_s1 = (0.5 * acc * (t_cur * t_cur)) if acc is not None else 0.0
                     dyn_pad = step1_dyn_pad + acc_s1 + (coverage_pad if tube is not None else 0.5 * coverage_pad)
-                d = fp.signed_distance(np.stack((lx, ly), axis=-1)) - (safety + dyn_pad[None, :])
-                return np.min(d, axis=-1)
+                raw_d = fp.signed_distance(np.stack((lx, ly), axis=-1))
+                d_phys = raw_d - safety
+                d_conf = d_phys - dyn_pad[None, :]
+                return np.min(d_conf, axis=-1), np.min(d_phys, axis=-1)
 
             # First hold: exact dt_sim_star with fine substeps (worst-case of actuator lag + ZOH arc)
             dt_1 = float(dt_sim_star) / n_step1
             for _ in range(n_step1):
                 st = drive.step(st, cmds, dt_1)
                 elapsed += dt_1
-                step1_min = np.minimum(step1_min, clr_vec(st, elapsed, use_screen_pad=False))
+                c_conf, c_phys = clr_vec(st, elapsed, use_screen_pad=False)
+                step1_min = np.minimum(step1_min, c_conf)
+                step1_phys = np.minimum(step1_phys, c_phys)
                 if fast_zoh:
                     st_zoh = _zoh_arc(st_zoh, cmds, dt_1)
-                    step1_min = np.minimum(step1_min, clr_vec(st_zoh, elapsed, use_screen_pad=False))
+                    z_conf, z_phys = clr_vec(st_zoh, elapsed, use_screen_pad=False)
+                    step1_min = np.minimum(step1_min, z_conf)
+                    step1_phys = np.minimum(step1_phys, z_phys)
 
-            # Branch into P backup escape policies over t_bak (with BR-V8.6 dynamic buffer + coverage)
+            # Branch into P backup escape policies over t_bak (with dynamic buffer + coverage)
             st_branch = st_zoh if fast_zoh else st
             b_u = np.repeat(b_targets[None, :, :], M, axis=0).reshape(M * P, 2)
             b_st = np.repeat(st_branch[:, None, :], P, axis=1).reshape(M * P, 5)
             b_prev = np.repeat(cmds[:, None, :], P, axis=1).reshape(M * P, 2)
             b_min = np.full(M * P, np.inf, dtype=float)
+            b_phys = np.full(M * P, np.inf, dtype=float)
             t_cur = elapsed
             if fast_zoh and has_dyn:
                 # Exact BR-V8.6 3-hold multi-backup: step by dt_sim_star with per-hold reachable box clipping
@@ -685,19 +851,25 @@ class ScaleFreeModalMPPI:
                     b_prev = np.column_stack((np.clip(b_u[:, 0], lo_v, hi_v), np.clip(b_u[:, 1], lo_w, hi_w)))
                     b_st = _zoh_arc(b_st, b_prev, float(dt_sim_star))
                     t_cur += float(dt_sim_star)
-                    b_min = np.minimum(b_min, clr_vec(b_st, t_cur, use_screen_pad=True))
+                    c_conf, c_phys = clr_vec(b_st, t_cur, use_screen_pad=True)
+                    b_min = np.minimum(b_min, c_conf)
+                    b_phys = np.minimum(b_phys, c_phys)
             else:
                 dt_b = t_bak / n_bak
                 for _ in range(n_bak):
                     b_st = drive.step(b_st, b_u, dt_b)
                     t_cur += dt_b
-                    b_min = np.minimum(b_min, clr_vec(b_st, t_cur, use_screen_pad=True))
+                    c_conf, c_phys = clr_vec(b_st, t_cur, use_screen_pad=True)
+                    b_min = np.minimum(b_min, c_conf)
+                    b_phys = np.minimum(b_phys, c_phys)
 
             best_bak = np.max(b_min.reshape(M, P), axis=1)
-            return step1_min, best_bak
+            best_bak_phys = np.max(b_phys.reshape(M, P), axis=1)
+            return step1_min, best_bak, step1_phys, best_bak_phys
 
-        nom_s1, nom_bak = eval_multibackup(u_nom.reshape(1, 2))
+        nom_s1, nom_bak, nom_s1_p, nom_bak_p = eval_multibackup(u_nom.reshape(1, 2))
         nom_s1_f, nom_bak_f = float(nom_s1[0]), float(nom_bak[0])
+        nom_s1_pf, nom_bak_pf = float(nom_s1_p[0]), float(nom_bak_p[0])
         nom_clr = min(nom_s1_f, nom_bak_f)
         if nom_s1_f >= 0.0 and nom_bak_f >= 0.0:
             return u_nom, False, nom_clr
@@ -713,11 +885,7 @@ class ScaleFreeModalMPPI:
             ec[:, 1] = np.clip(ec[:, 1], w_lo, w_hi)
             cands_list.append(ec)
         cand_all = np.vstack(cands_list)
-        s1_all, bak_all = eval_multibackup(cand_all)
-        # Lexicographic BR-V8.6 safety hierarchy:
-        #   1) Strictly 1-step safe AND multi-backup certified -> minimum correction from u_nom
-        #   2) Strictly 1-step safe only -> maximize multi-backup escape margin (NEVER collide on step 1!)
-        #   3) No 1-step safe candidate -> maximize 1-step clearance!
+        s1_all, bak_all, s1_phys_all, bak_phys_all = eval_multibackup(cand_all)
         both_ok = (s1_all >= 0.0) & (bak_all >= 0.0)
         if np.any(both_ok):
             idx_ok = np.flatnonzero(both_ok)
@@ -725,6 +893,40 @@ class ScaleFreeModalMPPI:
             best_local = int(np.argmin(np.sum((cands - u_nom[None, :]) ** 2, axis=-1)))
             bi = int(idx_ok[best_local])
             return cand_all[bi].copy(), True, float(min(s1_all[bi], bak_all[bi]))
+        if self.cfg.dyn_margin_mode == "unified":
+            # Lexicographic physical-first recovery: NEVER trade real static/mover collision
+            # (or sparse-ray wall grazing) for reducing penetration into a virtual conformal halo!
+            phys_min_all = np.minimum(s1_phys_all, bak_phys_all)
+            safe_wall_band = (s1_phys_all >= 0.04) & (bak_phys_all >= 0.04)
+            both_phys = (s1_phys_all >= 0.0) & (bak_phys_all >= 0.0)
+            if np.any(safe_wall_band):
+                idx_p = np.flatnonzero(safe_wall_band)
+                conf_score = np.minimum(s1_all[idx_p], bak_all[idx_p]) - 0.02 * (cand_all[idx_p, 1] ** 2)
+                bi = int(idx_p[int(np.argmax(conf_score))])
+                nom_safe_ok = (nom_s1_pf >= 0.04) and (nom_bak_pf >= 0.04)
+                if (not nom_safe_ok) or (float(min(s1_all[bi], bak_all[bi])) > nom_clr + 1e-6):
+                    return cand_all[bi].copy(), True, float(min(s1_all[bi], bak_all[bi]))
+                return u_nom, False, nom_clr
+            if np.any(both_phys):
+                idx_p = np.flatnonzero(both_phys)
+                # Prefer physical clearance margin before chasing virtual conformal halo
+                score_p = phys_min_all[idx_p] + 0.15 * np.minimum(s1_all[idx_p], bak_all[idx_p])
+                bi = int(idx_p[int(np.argmax(score_p))])
+                nom_phys_ok = (nom_s1_pf >= 0.0) and (nom_bak_pf >= 0.0)
+                if (not nom_phys_ok) or (float(phys_min_all[bi]) > min(nom_s1_pf, nom_bak_pf) + 1e-6):
+                    return cand_all[bi].copy(), True, float(min(s1_all[bi], bak_all[bi]))
+                return u_nom, False, nom_clr
+            s1_p_ok = s1_phys_all >= 0.0
+            if np.any(s1_p_ok):
+                idx_p1 = np.flatnonzero(s1_p_ok)
+                bi = int(idx_p1[int(np.argmax(bak_phys_all[idx_p1]))])
+                if (nom_s1_pf < 0.0) or (float(bak_phys_all[bi]) > nom_bak_pf + 1e-6):
+                    return cand_all[bi].copy(), True, float(min(s1_phys_all[bi], bak_phys_all[bi]))
+                return u_nom, False, nom_clr
+            bi = int(np.argmax(s1_phys_all))
+            if float(s1_phys_all[bi]) > nom_s1_pf + 1e-6:
+                return cand_all[bi].copy(), True, float(s1_phys_all[bi])
+            return u_nom, False, nom_clr
         s1_ok = s1_all >= 0.0
         if np.any(s1_ok):
             idx_s1 = np.flatnonzero(s1_ok)
@@ -754,9 +956,17 @@ class ScaleFreeModalMPPI:
 
         pool_idx = np.flatnonzero(clear)
         if len(pool_idx) == 0:
-            # No strictly clear rollout: prioritize maximum clearance (safety-first recovery!)
+            # No strictly clear rollout: prioritize safety-first recovery!
             k_safe = max(1, len(costs) // 6)
-            pool_idx = np.argsort(-res["min_clr"])[:k_safe]
+            if cfg.dyn_margin_mode == "unified" and "min_phys_clr" in res:
+                phys_idx = np.flatnonzero(res["min_phys_clr"] >= 0.0)
+                if len(phys_idx) > 0:
+                    order = np.argsort(-res["min_clr"][phys_idx])[:k_safe]
+                    pool_idx = phys_idx[order]
+                else:
+                    pool_idx = np.argsort(-res["min_phys_clr"])[:k_safe]
+            else:
+                pool_idx = np.argsort(-res["min_clr"])[:k_safe]
             best_i = int(pool_idx[0])
         else:
             best_local = int(np.argmin(costs[pool_idx]))
@@ -928,6 +1138,7 @@ class ScaleFreeModalMPPI:
                 waypoints=waypoints, seg_dt=dt_sched, obs_accel=acc, obs_tube=tube,
                 guide_goal=guide_goal,
             )
+            controls = res["controls"]
             u_mean, best_u, cluster_idx, best_i = self._modal_update(controls, res, min_v, is_dynamic=has_dyn)
             best_clear = bool(res["clear"][best_i])
             best_clr = float(res["min_clr"][best_i])

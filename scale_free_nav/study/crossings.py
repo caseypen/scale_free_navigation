@@ -48,7 +48,19 @@ def track_scan(scan, tracks):
     )
 
 
-def network_input(nav, model, footprint, aspect, dt, previous, min_v):
+def network_input(
+    nav,
+    model,
+    footprint,
+    aspect,
+    dt,
+    previous,
+    min_v,
+    *,
+    grid_size: int = 11,
+    include_backup_raw: bool = False,
+    **field_kwargs,
+):
     distance = np.linalg.norm(nav.goal)
     angle = np.arctan2(nav.goal[1], nav.goal[0])
     aux = np.r_[
@@ -70,15 +82,22 @@ def network_input(nav, model, footprint, aspect, dt, previous, min_v):
         model,
         footprint,
         nav,
+        grid_size=grid_size,
         steps_per_phase=12,
         terminal_hold=0.5,
         min_linear_command=min_v,
+        **field_kwargs,
     )
-    return dict(
+    out = dict(
         field=field.channels.astype(np.float32),
         aux=aux.astype(np.float32),
         polar=far_polar_map(nav),
     )
+    if include_backup_raw:
+        out["backup_raw"] = field.backup_clearance
+        if field.backup_zero_clearance is not None:
+            out["backup_zero_raw"] = field.backup_zero_clearance
+    return out
 
 
 class CrossingCurriculum(OfficialBarnDynaEnv):

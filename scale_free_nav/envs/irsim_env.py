@@ -95,6 +95,14 @@ class DCSVFEnv(gym.Env):
         command_delay_steps=0,
         obs_vel_noise_std=0.0,
         obs_vel_dropout=0.0,
+        grid_size=11,
+        split_static_dynamic=False,
+        dyn_const_buffer=0.0,
+        dyn_conformal_q=0.0,
+        obs_packet_age=0.0,
+        dt_ref_star=0.15,
+        dyn_conformal_t_cap=None,
+        dyn_conformal_cap=None,
     ):
         super().__init__()
         if encoding not in ENCODINGS:
@@ -158,6 +166,15 @@ class DCSVFEnv(gym.Env):
             raise ValueError("Expected min_linear_command in [-1, 0] and nonnegative delay steps")
         self.obs_vel_noise_std = float(obs_vel_noise_std)
         self.obs_vel_dropout = float(obs_vel_dropout)
+        self.grid_size = int(grid_size)
+        self.split_static_dynamic = bool(split_static_dynamic)
+        self.field_channels = 5 if self.split_static_dynamic else 4
+        self.dyn_const_buffer = float(dyn_const_buffer)
+        self.dyn_conformal_q = float(dyn_conformal_q)
+        self.obs_packet_age = float(obs_packet_age)
+        self.dt_ref_star = float(dt_ref_star)
+        self.dyn_conformal_t_cap = dyn_conformal_t_cap
+        self.dyn_conformal_cap = dyn_conformal_cap
         self._command_queue = deque()
         self.obstacle_commands = None
         self._drop_obs_vel = False
@@ -174,7 +191,9 @@ class DCSVFEnv(gym.Env):
         self.action_space = gym.spaces.Box(-1, 1, shape=(2,), dtype=np.float32)
         spaces = {"aux": gym.spaces.Box(-np.inf, np.inf, shape=(15,), dtype=np.float32)}
         if encoding == "v2":
-            spaces["field"] = gym.spaces.Box(-1, 1, shape=(4, 11, 11), dtype=np.float32)
+            spaces["field"] = gym.spaces.Box(
+                -1, 1, shape=(self.field_channels, self.grid_size, self.grid_size), dtype=np.float32
+            )
             if phase1_factor is not None:
                 spaces["scan"] = gym.spaces.Box(
                     -np.inf, np.inf, shape=(self.scan_size, 4), dtype=np.float32
@@ -331,17 +350,26 @@ class DCSVFEnv(gym.Env):
                 common[:, 3] = hit
                 result["scan"] = common
                 if self.phase1_factor == "lidar":
-                    result["field"] = np.zeros((4, 11, 11), dtype=np.float32)
+                    result["field"] = np.zeros(
+                        (self.field_channels, self.grid_size, self.grid_size), dtype=np.float32
+                    )
                     return result, distance, clearance
             backup = None
             if self.backup_lidar != "points":
                 backup = lidar_chord_samples(data, hit, cover_chord=self.backup_lidar == "covered")
             field = viability_field(
-                model, self.footprint, data, horizon=self.field_horizon,
+                model, self.footprint, data, grid_size=self.grid_size, horizon=self.field_horizon,
                 steps_per_phase=self.backup_steps, clearance_scale=self.clearance_scale,
                 backup_observation=backup, backup_model=self.phase1_factor or self.backup_model,
                 terminal_hold=self.terminal_hold,
                 min_linear_command=self.min_linear_command,
+                dyn_const_buffer=self.dyn_const_buffer,
+                dyn_conformal_q=self.dyn_conformal_q,
+                obs_packet_age=self.obs_packet_age,
+                dt_ref_star=self.dt_ref_star,
+                dyn_conformal_t_cap=self.dyn_conformal_t_cap,
+                dyn_conformal_cap=self.dyn_conformal_cap,
+                split_static_dynamic=self.split_static_dynamic,
             )
             result["field"] = field.channels.astype(np.float32)
             return result, distance, clearance

@@ -288,3 +288,190 @@ class DelayAwareDriveID:
                 )
             self.scores[j] = self.retention * self.scores[j] + score
             f.update(prev_velocity, u, next_velocity, dt)
+
+
+class OnlinePlantID:
+    """Strictly causal, Buckingham-Pi scale-invariant online plant estimator.
+
+    Jointly tracks from closed-loop odometry transitions ``(v_t, u_sent_t -> v_{t+1})``:
+      1. Discrete actuator command delay ``delay_hat in {0, 1, ..., max_delay}``
+      2. Effective traction / acceleration-braking scale ``accel_scale in [0.45, 1.0]``
+      3. Speed-dependent yaw slip ``yaw_slip`` and dimensionless steering drift
+         ``yaw_bias_star = yaw_bias / omega_max`` via forgetting-factor RLS.
+
+    All internal regressions operate purely in dimensionless velocity units
+    ``(v* = v / v_max, w* = w / omega_max, dt* = dt * v_max / L)`` so that
+    two robots scaled by 800x with identical dimensionless Pi parameters produce
+    bit-identical posterior trajectories (< 1e-12).
+    """
+
+    def __init__(
+        self,
+        phys,
+        dt: float,
+        *,
+        v_min: float | None = None,
+        max_delay: int = 2,
+    ):
+        self.phys = phys
+        self.d_nom: DimensionlessDrive = phys.dimensionless()
+        self.dt = float(dt)
+        self.dt_star = float(dt) / float(phys.time_scale)
+        self.v_max = float(phys.v_max)
+        self.v_min_norm = -1.0 if v_min is None else float(v_min) / max(1e-12, self.v_max)
+        self.w_max = float(phys.omega_max)
+        self.max_delay = int(max(0, max_delay))
+        self.reset()
+
+    def reset(self) -> None:
+        self.cmd_hist: list[np.ndarray] = []  # dimensionless [v*, w*] clipped into nominal box
+        # Mild prior favoring delay=0 on clean plants until evidence separates hypotheses
+        self.delay_ll = np.array(
+            [0.0] + [-0.35 * (d ** 1.7) for d in range(1, self.max_delay + 1)],
+            dtype=float,
+        )
+        self.delay_hat: int = 0
+        self.yaw_slip: float = 0.0
+        self.yaw_bias_star: float = 0.0
+        self._P = np.diag([0.25, 0.05])
+        self.accel_scale: float = 1.0
+        self.n_updates: int = 0
+
+    @property
+    def yaw_bias(self) -> float:
+        """Estimated physical yaw drift bias [rad/s]."""
+        return float(self.yaw_bias_star * self.w_max)
+
+    @property
+    def has_mismatch(self) -> bool:
+        return bool(
+            (self.delay_hat > 0)
+            or (self.accel_scale < 0.92)
+            or (abs(self.yaw_slip) > 0.05)
+            or (abs(self.yaw_bias_star) > 0.012)
+        )
+
+    def _clip_nom_star(self, v_prev_star: np.ndarray, cmd_star: np.ndarray) -> np.ndarray:
+        dv = self.d_nom.acceleration * self.dt_star
+        dw = self.d_nom.angular_acceleration * self.dt_star
+        v_c = float(
+            np.clip(
+                cmd_star[0],
+                max(self.v_min_norm, v_prev_star[0] - dv),
+                min(1.0, v_prev_star[0] + dv),
+            )
+        )
+        w_c = float(
+            np.clip(
+                cmd_star[1],
+                max(-1.0, v_prev_star[1] - dw),
+                min(1.0, v_prev_star[1] + dw),
+            )
+        )
+        return np.array([v_c, w_c], dtype=float)
+
+    def _eff_w_star(self, u_star: np.ndarray) -> float:
+        vfrac = abs(float(u_star[0]))
+        return float(u_star[1]) * (1.0 - self.yaw_slip * vfrac) + self.yaw_bias_star * vfrac
+
+    def update(self, v_prev_phys, cmd_sent_phys, v_next_phys) -> None:
+        """Ingest one physical transition (v_t, u_cmd_t -> v_{t+1}) in [m/s, rad/s]."""
+        v0 = np.array([float(v_prev_phys[0]) / self.v_max, float(v_prev_phys[1]) / self.w_max], dtype=float)
+        u_raw = np.array([float(cmd_sent_phys[0]) / self.v_max, float(cmd_sent_phys[1]) / self.w_max], dtype=float)
+        v1 = np.array([float(v_next_phys[0]) / self.v_max, float(v_next_phys[1]) / self.w_max], dtype=float)
+        self.update_dimensionless(v0, u_raw, v1)
+
+    def update_dimensionless(self, v0_star: np.ndarray, cmd_star: np.ndarray, v1_star: np.ndarray) -> None:
+        """Ingest one dimensionless transition (v_t*, u_cmd_t* -> v_{t+1}*)."""
+        u_nom = self._clip_nom_star(v0_star, cmd_star)
+        self.cmd_hist.append(u_nom)
+        if len(self.cmd_hist) > max(6, self.max_delay + 4):
+            self.cmd_hist.pop(0)
+        self.n_updates += 1
+
+        dv_nom = self.d_nom.acceleration * self.dt_star
+        dw_nom = self.d_nom.angular_acceleration * self.dt_star
+        dv_eff = dv_nom * self.accel_scale
+        dw_eff = dw_nom * self.accel_scale
+
+        # 1) Bayesian delay scoring over d in {0, ..., max_delay}
+        for d in range(self.max_delay + 1):
+            u_d = self.cmd_hist[-1 - d] if len(self.cmd_hist) > d else np.zeros(2, dtype=float)
+            vp = float(np.clip(u_d[0], v0_star[0] - dv_eff, v0_star[0] + dv_eff))
+            wp = float(np.clip(self._eff_w_star(u_d), v0_star[1] - dw_eff, v0_star[1] + dw_eff))
+            err = ((float(v1_star[0]) - vp) / 0.03) ** 2 + ((float(v1_star[1]) - wp) / 0.05) ** 2
+            self.delay_ll[d] = 0.85 * self.delay_ll[d] - 0.5 * err
+        self.delay_ll -= float(np.max(self.delay_ll))
+        self.delay_hat = int(np.argmax(self.delay_ll))
+
+        # 2) Effective command under estimated delay
+        u_eff = self.cmd_hist[-1 - self.delay_hat] if len(self.cmd_hist) > self.delay_hat else np.zeros(2, dtype=float)
+
+        # 2a) Online traction / accel-scale adaptation strictly on rate-limited linear steps
+        dv_req = abs(float(u_eff[0] - v0_star[0]))
+        dv_act = abs(float(v1_star[0] - v0_star[0]))
+        v_clipped = (dv_req >= 0.98 * dv_nom) or (dv_req > 0.45 * dv_nom and dv_act < dv_req - 0.02 * dv_nom)
+        if v_clipped and dv_act > 0.15 * dv_nom:
+            ratio = float(np.clip(dv_act / max(1e-9, dv_nom), 0.45, 1.0))
+            self.accel_scale = 0.40 * self.accel_scale + 0.60 * ratio
+
+        # 2b) Dimensionless textbook RLS for yaw_slip and yaw_bias_star on unsaturated steps
+        dw_act = abs(float(v1_star[1] - v0_star[1]))
+        vfrac = abs(float(u_eff[0]))
+        not_w_sat = (dw_act < 0.92 * dw_nom * self.accel_scale) and (abs(float(v1_star[1])) < 0.96)
+        if not_w_sat and vfrac > 0.12 and self.n_updates >= self.delay_hat + 1:
+            phi = np.array([-float(u_eff[1]) * vfrac, vfrac], dtype=float)
+            y = float(v1_star[1]) - float(u_eff[1])
+            R = 0.002
+            lam = 0.96
+            K = (self._P @ phi) / (lam * R + float(phi @ self._P @ phi))
+            theta = np.array([self.yaw_slip, self.yaw_bias_star], dtype=float)
+            theta = theta + K * (y - float(phi @ theta))
+            self._P = (self._P - np.outer(K, phi @ self._P)) / lam
+            self.yaw_slip = float(np.clip(theta[0], -0.05, 0.40))
+            self.yaw_bias_star = float(np.clip(theta[1], -0.10, 0.10))
+
+    def adapted_drive(self) -> DimensionlessDrive:
+        """Return effective dimensionless drive incorporating traction scale and yaw slip."""
+        sc = float(np.clip(self.accel_scale, 0.45, 1.0))
+        turn_eff = self.d_nom.turn * (1.0 - max(0.0, self.yaw_slip) * 0.5)
+        return DimensionlessDrive(
+            turn=turn_eff,
+            acceleration=self.d_nom.acceleration * sc,
+            braking=self.d_nom.braking * sc,
+            angular_acceleration=self.d_nom.angular_acceleration * sc,
+            linear_lag=self.d_nom.linear_lag,
+            angular_lag=self.d_nom.angular_lag,
+        )
+
+    def recommended_clearance_m(self, base_clearance_m: float) -> float:
+        """Dimensionless safety buffer inflation while plant mismatch is active."""
+        if not self.has_mismatch:
+            return float(base_clearance_m)
+        extra_L = min(0.056, 0.36 * self.dt_star)
+        return float(base_clearance_m) + extra_L * float(self.phys.length)
+
+    def compensate_nav(self, nav, d_model: DimensionlessDrive | None = None):
+        """Forward-project ego frame across ``delay_hat`` queued commands."""
+        if self.delay_hat <= 0 or not self.cmd_hist:
+            return nav
+        from .study.actuation import project as _project_delay
+
+        d_use = self.adapted_drive() if d_model is None else d_model
+        pend = [
+            np.array([float(u[0]), float(np.clip(self._eff_w_star(u), -1.0, 1.0))], dtype=float)
+            for u in self.cmd_hist[-self.delay_hat:]
+        ]
+        return _project_delay(nav, d_use, pend, self.dt_star)
+
+    def invert_command(self, v_des_phys: float, w_des_phys: float) -> np.ndarray:
+        """Feedforward inverse compensation for estimated yaw slip and steering bias."""
+        if not self.has_mismatch:
+            return np.array([float(v_des_phys), float(w_des_phys)], dtype=float)
+        v_star = float(v_des_phys) / self.v_max
+        w_star = float(w_des_phys) / self.w_max
+        vfrac = abs(v_star)
+        denom = max(0.55, 1.0 - self.yaw_slip * vfrac)
+        w_comp_star = float(np.clip((w_star - self.yaw_bias_star * vfrac) / denom, -1.0, 1.0))
+        return np.array([float(v_des_phys), w_comp_star * self.w_max], dtype=float)
+

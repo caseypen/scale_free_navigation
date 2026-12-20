@@ -165,6 +165,14 @@ class OfficialBarnDynaEnv(gym.Env):
         include_polar: bool = False,
         polar_bins: int = 64,
         polar_max_range: float = 12.0,
+        grid_size: int = 11,
+        split_static_dynamic: bool = False,
+        dyn_const_buffer: float = 0.0,
+        dyn_conformal_q: float = 0.0,
+        obs_packet_age: float = 0.0,
+        dt_ref_star: float = 0.15,
+        dyn_conformal_t_cap: float | None = None,
+        dyn_conformal_cap: float | None = None,
         seed: int = 4,
     ):
         super().__init__()
@@ -198,6 +206,15 @@ class OfficialBarnDynaEnv(gym.Env):
         self.include_polar = bool(include_polar)
         self.polar_bins = int(polar_bins)
         self.polar_max_range = float(polar_max_range)
+        self.grid_size = int(grid_size)
+        self.split_static_dynamic = bool(split_static_dynamic)
+        self.field_channels = 5 if self.split_static_dynamic else 4
+        self.dyn_const_buffer = float(dyn_const_buffer)
+        self.dyn_conformal_q = float(dyn_conformal_q)
+        self.obs_packet_age = float(obs_packet_age)
+        self.dt_ref_star = float(dt_ref_star)
+        self.dyn_conformal_t_cap = dyn_conformal_t_cap
+        self.dyn_conformal_cap = dyn_conformal_cap
         self.reward_model = NavigationReward()
 
         self._ray_angles = np.linspace(-np.pi, np.pi, self.scan_size, endpoint=False)
@@ -211,7 +228,9 @@ class OfficialBarnDynaEnv(gym.Env):
         self.action_space = gym.spaces.Box(-1.0, 1.0, shape=(2,), dtype=np.float32)
         spaces = {"aux": gym.spaces.Box(-np.inf, np.inf, shape=(15,), dtype=np.float32)}
         if encoding == "v2":
-            spaces["field"] = gym.spaces.Box(-1.0, 1.0, shape=(4, 11, 11), dtype=np.float32)
+            spaces["field"] = gym.spaces.Box(
+                -1.0, 1.0, shape=(self.field_channels, self.grid_size, self.grid_size), dtype=np.float32
+            )
         else:
             spaces["scan"] = gym.spaces.Box(-np.inf, np.inf, shape=(self.scan_size, 4), dtype=np.float32)
         if self.include_polar:
@@ -649,9 +668,17 @@ class OfficialBarnDynaEnv(gym.Env):
             obs_out = {"aux": aux, "scan": scan}
         else:
             field = viability_field(
-                m, self._fp, nav, horizon=self.field_horizon, steps_per_phase=self.backup_steps,
+                m, self._fp, nav, grid_size=self.grid_size,
+                horizon=self.field_horizon, steps_per_phase=self.backup_steps,
                 clearance_scale=self.clearance_scale, backup_model=self.backup_model,
                 terminal_hold=self.terminal_hold, min_linear_command=self._min_v,
+                dyn_const_buffer=self.dyn_const_buffer,
+                dyn_conformal_q=self.dyn_conformal_q,
+                obs_packet_age=self.obs_packet_age,
+                dt_ref_star=self.dt_ref_star,
+                dyn_conformal_t_cap=self.dyn_conformal_t_cap,
+                dyn_conformal_cap=self.dyn_conformal_cap,
+                split_static_dynamic=self.split_static_dynamic,
             )
             obs_out = {"aux": aux, "field": field.channels.astype(np.float32)}
         if self.include_polar:

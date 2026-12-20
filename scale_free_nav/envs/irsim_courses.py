@@ -42,6 +42,8 @@ def make_course(name, rng, factor, speed, *, half_width_range=(0.39, 0.46)):
         return _turn_case(name, rng, factor, speed)
     if name in CUT_IN_CASES:
         return _gate_case(name, rng, factor, speed)
+    if name in OCCLUSION_CASES:
+        return _occlusion_case(name, rng, factor, speed)
     if name == "open":
         return Course(
             (1.0, 2.5, 0.0), (5.0, 2.5, 0.0),
@@ -400,3 +402,54 @@ def _turn_case(name, rng, factor, speed):
         "vel_min":[0.,-vy*speed],"vel_max":[0.,vy*speed],"static":False,
     })
     return Course((1.,2.5,0.),goal,obs,.05,.05,24.,float(vx0))
+
+
+# Step 4 unbiased randomized blind-corner & clear-corridor benchmark (zero timing leakage).
+OCCLUSION_CASES = ("blind_rand_occ", "blind_rand_empty", "clear_corridor")
+
+
+def _occlusion_case(name, rng, factor, speed):
+    """Unbiased blind-corner intersection (random 1.4-5.2L approach + independent crossing phase)
+    with exact paired 50% empty-intersection and continuous clear-corridor controls."""
+    sign = int(rng.choice([-1, 1]))
+    hw = float(rng.uniform(0.42, 0.50))
+    vx0 = float(rng.uniform(0.60, 0.95))
+    wall = lambda x0, x1, y0, y1: _wall(x0, x1, y0, y1, sign, factor)
+
+    if name == "clear_corridor":
+        goal_x = float(rng.uniform(3.6, 5.2))
+        obs = [wall(0.0, 5.7, hw, hw + 0.42), wall(0.0, 5.7, -(hw + 0.42), -hw)]
+        return Course((0.90, 2.5, 0.0), (goal_x, 2.5, 0.0), obs, 0.04, 0.04, 24.0, vx0)
+
+    # Identical RNG draws for blind_rand_occ and blind_rand_empty so walls/lengths match 1-to-1!
+    approach_ref = float(rng.uniform(0.85, 3.15))  # 1.4 L .. 5.25 L approach distance!
+    cx = 0.90 + approach_ref
+    gap = float(rng.uniform(0.32, 0.42))
+    radius = float(rng.uniform(0.14, 0.22))
+    vy = float(rng.uniform(0.75, 1.25))
+    phase = float(rng.uniform(0.68, 1.32))
+    crossing_sign = int(rng.choice([-1, 1]))
+    goal_x = min(5.55, cx + 1.50)
+
+    obs = [
+        wall(0.0, cx - gap, hw, hw + 0.42),
+        wall(0.0, cx - gap, -(hw + 0.42), -hw),
+        wall(cx + gap, 5.8, hw, hw + 0.42),
+        wall(cx + gap, 5.8, -(hw + 0.42), -hw),
+    ]
+    if name == "blind_rand_occ":
+        # Place mover strictly hidden behind the wall (offset >= hw + radius + 0.15)
+        t_nom = max(0.35, approach_ref / max(vx0, 0.25))
+        dist = float(np.clip(t_nom * vy * phase, hw + radius + 0.22, 2.38 - radius))
+        obs.append({
+            "shape": {"name": "circle", "radius": radius * factor},
+            "kinematics": {"name": "omni"},
+            "behavior": {"name": "dash"},
+            "state": [cx * factor, float((2.5 - crossing_sign * dist) * factor), 0.0],
+            "goal": [cx * factor, float((2.5 + crossing_sign * 1.95) * factor), 0.0],
+            "vel_min": [0.0, -vy * speed],
+            "vel_max": [0.0, vy * speed],
+            "static": False,
+        })
+    return Course((0.90, 2.5, 0.0), (goal_x, 2.5, 0.0), obs, 0.04, 0.04, 28.0, vx0)
+

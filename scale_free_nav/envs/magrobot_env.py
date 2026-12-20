@@ -260,6 +260,9 @@ class FlowMicroController:
         seed: int = 7,
         matched_screen: bool = False,
         transfer: bool = False,
+        mppi_config: ScaleFreeMPPIConfig | None = None,
+        field_kwargs: dict | None = None,
+        gate_mode: str = "magic",
     ):
         self.kind = kind
         self.min_v = float(min_linear_command)
@@ -268,6 +271,7 @@ class FlowMicroController:
         self.force_s2 = bool(force_s2)
         self.matched_screen = bool(matched_screen)
         self.transfer = bool(transfer)
+        self.field_kwargs = dict(field_kwargs or {})
         self.policy = None
         self.ctrl = None
         self.cold_mppi = None
@@ -276,7 +280,7 @@ class FlowMicroController:
 
         if kind == "flow" and ckpt_path is not None:
             self.policy = DCSVFFlowPolicy.load(ckpt_path, device="cpu")
-            cfg = ScaleFreeMPPIConfig(horizon=self.policy.horizon, n_samples=mppi_samples, n_iters=mppi_iters)
+            cfg = mppi_config or ScaleFreeMPPIConfig(horizon=self.policy.horizon, n_samples=mppi_samples, n_iters=mppi_iters)
             self.ctrl = FlowMPPIController(
                 self.policy,
                 mppi_config=cfg,
@@ -286,25 +290,27 @@ class FlowMicroController:
                 seed=seed,
             )
         elif kind == "cold_mppi" or (kind == "flow" and ckpt_path is None):
-            cfg = ScaleFreeMPPIConfig(horizon=8, n_samples=mppi_samples, n_iters=mppi_iters)
+            cfg = mppi_config or ScaleFreeMPPIConfig(horizon=8, n_samples=mppi_samples, n_iters=mppi_iters)
             self.cold_mppi = ScaleFreeModalMPPI(cfg, seed=seed)
         elif kind == "field":
             self.use_field_argmax = True
         elif kind in ("s1_gate", "field_gate", "s1_dense", "field_dense", "progress_gate", "analytic_progress_gate"):
             if kind in ("s1_gate", "s1_dense", "progress_gate"):
                 self.policy = DCSVFFlowPolicy.load(ckpt_path, device="cpu")
-            cfg = ScaleFreeMPPIConfig(horizon=8, n_samples=mppi_samples, n_iters=mppi_iters)
+            cfg = mppi_config or ScaleFreeMPPIConfig(horizon=8, n_samples=mppi_samples, n_iters=mppi_iters)
             self.ctrl = FieldGateController(
                 self.policy,
                 mppi_config=cfg,
                 seed=seed,
                 dense_check=kind.endswith("_dense"),
                 progress_check=kind.endswith("progress_gate"),
+                gate_mode=gate_mode,
+                field_kwargs=self.field_kwargs,
             )
         elif kind in _VFG_KINDS:
             pol_u = None if kind in ("analytic_guided", "cold_guided") else UnifiedDCSVFPolicy.load(ckpt_path, device="cpu")
             self.policy = None if pol_u is None else pol_u.backbone
-            cfg = ScaleFreeMPPIConfig(horizon=8, n_samples=mppi_samples, n_iters=mppi_iters)
+            cfg = mppi_config or ScaleFreeMPPIConfig(horizon=8, n_samples=mppi_samples, n_iters=mppi_iters)
             self.ctrl = UnifiedScaleFreeController(
                 pol_u,
                 mppi_config=cfg,
@@ -315,6 +321,8 @@ class FlowMicroController:
                 use_vor_gate=kind == "vfg_full",
                 use_learned_frontier=kind == "vfg_full",
                 enable_goal_lead=True,
+                gate_mode=gate_mode,
+                field_kwargs=self.field_kwargs,
             )
         elif kind == "dwa_known":
             self.dwa = PhysicalDWA(fixed_reference=False)
@@ -423,14 +431,24 @@ class FlowMicroController:
         ].astype(np.float32)
 
         field = viability_field(
-            d_model, fp, nav32, steps_per_phase=12, terminal_hold=0.5, min_linear_command=self.min_v
+            d_model, fp, nav32, steps_per_phase=12, terminal_hold=0.5, min_linear_command=self.min_v,
+            **self.field_kwargs,
         )
+        self.last_backup_raw = field.backup_clearance
+        self.last_backup_zero_raw = field.backup_zero_clearance
+        self.last_feasible = field.feasible
         if self.use_field_argmax:
             u = field_action(field.channels, d_model.turn, nav32, self.previous, self.min_v)
             u_fwd = np.array([np.clip(float(u[0]), 0.0, 1.0), np.clip(float(u[1]), -1.0, 1.0)])
             self.previous = u_fwd.copy()
             return normalize_action(u_fwd[0] * MAX_VELOCITY, u_fwd[1] * MAX_ANGULAR_VELOCITY)
-        obs_dict = {"aux": aux, "field": field.channels.astype(np.float32)}
+        obs_dict = {
+            "aux": aux,
+            "field": field.channels.astype(np.float32),
+            "backup_raw": field.backup_clearance,
+        }
+        if field.backup_zero_clearance is not None:
+            obs_dict["backup_zero_raw"] = field.backup_zero_clearance
 
         if self.transfer and self.policy is not None and self.policy.use_far_polar:
             obs_dict["polar"] = far_polar_map(nav_dense, n_bins=self.policy.polar_bins,

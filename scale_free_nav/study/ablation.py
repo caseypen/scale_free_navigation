@@ -17,6 +17,15 @@ MASKS = (
 # Retain the same spatial order at train and test. This keeps every number,
 # but removes the regular adjacency of the two action axes.
 ORDER = np.random.default_rng(7041).permutation(121)
+_ORDERS = {121: ORDER}
+
+
+def _perm_order(n_cells: int) -> np.ndarray:
+    order = _ORDERS.get(n_cells)
+    if order is None:
+        order = np.random.default_rng(7041 + n_cells).permutation(n_cells)
+        _ORDERS[n_cells] = order
+    return order
 
 
 def transform(spatial, aux, polar, mask, aux_mean):
@@ -39,8 +48,9 @@ def transform(spatial, aux, polar, mask, aux_mean):
         else:
             spatial[..., [0, 1, 3], :, :] = 0.0
     elif mask == "permute":
-        flat = spatial.reshape(*spatial.shape[:-2], 121)
-        spatial = np.ascontiguousarray(flat[..., ORDER].reshape(spatial.shape))
+        n_cells = spatial.shape[-2] * spatial.shape[-1]
+        flat = spatial.reshape(*spatial.shape[:-2], n_cells)
+        spatial = np.ascontiguousarray(flat[..., _perm_order(n_cells)].reshape(spatial.shape))
     return spatial, aux, polar
 
 

@@ -52,7 +52,7 @@ class _FiLMResBlock(nn.Module):
 
 
 class DCSVFCondEncoder(nn.Module):
-    """Encodes near-field V2 viability field (4, 11, 11) [or LiDAR scan (32, 4)],
+    """Encodes near-field V2 viability field (C, N, N) [or LiDAR scan (32, 4)],
     optional far-field dual-scale polar map (4, 64), and 15-D dimensionless aux with optional Pi-FiLM."""
 
     def __init__(
@@ -61,12 +61,22 @@ class DCSVFCondEncoder(nn.Module):
         cond_dim: int = 128,
         scan_size: int = 32,
         *,
+        field_channels: int = 4,
+        grid_size: int = 11,
+        adaptive_pool: bool | None = None,
         use_far_polar: bool = False,
         polar_bins: int = 64,
         use_film: bool = False,
     ):
         super().__init__()
         self.encoding = encoding
+        self.field_channels = int(field_channels)
+        self.grid_size = int(grid_size)
+        self.adaptive_pool = (
+            (self.field_channels != 4 or self.grid_size != 11)
+            if adaptive_pool is None
+            else bool(adaptive_pool)
+        )
         self.use_far_polar = bool(use_far_polar)
         self.polar_bins = int(polar_bins)
         self.use_film = bool(use_film)
@@ -78,15 +88,27 @@ class DCSVFCondEncoder(nn.Module):
             nn.SiLU(),
         )
         if encoding == "v2":
-            self.spatial = nn.Sequential(
-                nn.Conv2d(4, 16, kernel_size=3, padding=0),  # -> (16, 9, 9)
-                nn.SiLU(),
-                nn.Conv2d(16, 32, kernel_size=3, padding=0),  # -> (32, 7, 7)
-                nn.SiLU(),
-                nn.Flatten(),
-                nn.Linear(32 * 7 * 7, 128),
-                nn.SiLU(),
-            )
+            if not self.adaptive_pool:
+                self.spatial = nn.Sequential(
+                    nn.Conv2d(4, 16, kernel_size=3, padding=0),  # -> (16, 9, 9)
+                    nn.SiLU(),
+                    nn.Conv2d(16, 32, kernel_size=3, padding=0),  # -> (32, 7, 7)
+                    nn.SiLU(),
+                    nn.Flatten(),
+                    nn.Linear(32 * 7 * 7, 128),
+                    nn.SiLU(),
+                )
+            else:
+                self.spatial = nn.Sequential(
+                    nn.Conv2d(self.field_channels, 16, kernel_size=3, padding=1),
+                    nn.SiLU(),
+                    nn.Conv2d(16, 32, kernel_size=3, padding=1),
+                    nn.SiLU(),
+                    nn.AdaptiveAvgPool2d((7, 7)),
+                    nn.Flatten(),
+                    nn.Linear(32 * 7 * 7, 128),
+                    nn.SiLU(),
+                )
         elif encoding == "lidar_vel":
             self.spatial = nn.Sequential(
                 nn.Conv1d(4, 32, kernel_size=3, padding=1, padding_mode="circular"),
@@ -95,6 +117,21 @@ class DCSVFCondEncoder(nn.Module):
                 nn.SiLU(),
                 nn.Flatten(),
                 nn.Linear(64 * scan_size, 128),
+                nn.SiLU(),
+            )
+        elif encoding == "v1_points":
+            # Gridless continuous PointNet over 9-D V1 point_features + validity mask (col 9).
+            # Parameter-matched (~190K vs ~206K for v2 spatial CNN).
+            self.point_mlp = nn.Sequential(
+                nn.Linear(9, 128),
+                nn.SiLU(),
+                nn.Linear(128, 320),
+                nn.SiLU(),
+                nn.Linear(320, 256),
+                nn.SiLU(),
+            )
+            self.spatial = nn.Sequential(
+                nn.Linear(512, 128),
                 nn.SiLU(),
             )
         else:
@@ -137,6 +174,17 @@ class DCSVFCondEncoder(nn.Module):
         if self.encoding == "lidar_vel":
             # Input (B, L, 4) -> Conv1d expects (B, 4, L)
             sp = self.spatial(obs_spatial.transpose(1, 2))
+        elif self.encoding == "v1_points":
+            # Input (B, K, 10): [9 point features, 1 validity mask]
+            feats = obs_spatial[..., :9].clamp(-10.0, 10.0)
+            mask = (obs_spatial[..., 9:10] > 0.5).to(feats.dtype)
+            h = self.point_mlp(feats) * mask
+            denom = mask.sum(dim=1).clamp_min(1.0)
+            mean_pool = h.sum(dim=1) / denom
+            neg_inf = torch.full_like(h, -1e4)
+            max_pool = torch.where(mask > 0.5, h, neg_inf).max(dim=1).values
+            has_any = (mask.sum(dim=1) > 0.5).to(feats.dtype)
+            sp = self.spatial(torch.cat([max_pool * has_any, mean_pool], dim=-1))
         else:
             sp = self.spatial(obs_spatial)
         aux_h = self.aux_net(aux)
@@ -168,6 +216,9 @@ class DCSVFFlowPolicy(nn.Module):
         n_blocks: int = 3,
         policy_type: str = "flow",
         scan_size: int = 32,
+        field_channels: int = 4,
+        grid_size: int = 11,
+        adaptive_pool: bool | None = None,
         use_far_polar: bool = False,
         polar_bins: int = 64,
         polar_max_range: float = 12.0,
@@ -190,6 +241,13 @@ class DCSVFFlowPolicy(nn.Module):
         self.n_blocks = int(n_blocks)
         self.policy_type = policy_type
         self.scan_size = int(scan_size)
+        self.field_channels = int(field_channels)
+        self.grid_size = int(grid_size)
+        self.adaptive_pool = (
+            (self.field_channels != 4 or self.grid_size != 11)
+            if adaptive_pool is None
+            else bool(adaptive_pool)
+        )
         self.use_far_polar = bool(use_far_polar)
         self.polar_bins = int(polar_bins)
         self.polar_max_range = float(polar_max_range)
@@ -199,6 +257,9 @@ class DCSVFFlowPolicy(nn.Module):
             encoding=encoding,
             cond_dim=cond_dim,
             scan_size=scan_size,
+            field_channels=self.field_channels,
+            grid_size=self.grid_size,
+            adaptive_pool=self.adaptive_pool,
             use_far_polar=self.use_far_polar,
             polar_bins=self.polar_bins,
             use_film=self.use_film,
@@ -367,6 +428,12 @@ class DCSVFFlowPolicy(nn.Module):
         }
         if self.context_route != "joint":
             kwargs["context_route"] = self.context_route
+        if self.field_channels != 4 or self.grid_size != 11 or self.adaptive_pool:
+            kwargs.update({
+                "field_channels": self.field_channels,
+                "grid_size": self.grid_size,
+                "adaptive_pool": self.adaptive_pool,
+            })
         if self.use_far_polar or self.use_film:
             kwargs.update({
                 "use_far_polar": self.use_far_polar,

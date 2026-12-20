@@ -30,7 +30,7 @@ from ..flow_policy import DCSVFFlowPolicy
 from ..geometry import PolygonFootprint
 from ..representation import Observation
 from ..scale_free_mppi import ScaleFreeModalMPPI, ScaleFreeMPPIConfig
-from .field_policy import accepts, field_action
+from .field_policy import _cert_kwargs, accepts, accepts_certified, field_action, makes_progress
 from .guidance import LocalGeodesicGuidance
 
 
@@ -366,9 +366,41 @@ class UnifiedScaleFreeController:
         use_learned_frontier: bool = True,
         enable_goal_lead: bool = True,
         vor_threshold: float | None = None,
+        gate_mode: str = "magic",
+        field_kwargs: dict | None = None,
+        use_s15_projection: bool = False,
+        s15_cbf_rate: float | str = "hocbf",
+        s15_dt_hold: float | None = None,
+        s15_hocbf_scale: float = 0.85,
+        s15_cbf_margin: float = 0.025,
+        s15_weights: tuple[float, float] = (1.0, 0.35),
+        s15_verify_mode: str = "tier2_brake",
+        s15_progress_check: bool = True,
+        use_occlusion_guard: bool = False,
+        occ_v_peek: float = 0.28,
+        occ_peek_buffer_L: float = 0.45,
+        occ_hocbf_scale: float = 0.85,
     ):
+        if gate_mode not in ("magic", "tier1", "tier1_tier2"):
+            raise ValueError(f"Unknown gate_mode: {gate_mode}")
+        if s15_verify_mode not in ("none", "brake", "tier2_brake", "full"):
+            raise ValueError(f"Unknown s15_verify_mode: {s15_verify_mode}")
         self.policy = policy
         self.margin = float(margin)
+        self.gate_mode = gate_mode
+        self.field_kwargs = dict(field_kwargs or {})
+        self.use_s15_projection = bool(use_s15_projection)
+        self.s15_cbf_rate = s15_cbf_rate
+        self.s15_dt_hold = s15_dt_hold
+        self.s15_hocbf_scale = float(s15_hocbf_scale)
+        self.s15_cbf_margin = float(s15_cbf_margin)
+        self.s15_weights = tuple(float(x) for x in s15_weights)
+        self.s15_verify_mode = s15_verify_mode
+        self.s15_progress_check = bool(s15_progress_check)
+        self.use_occlusion_guard = bool(use_occlusion_guard)
+        self.occ_v_peek = float(occ_v_peek)
+        self.occ_peek_buffer_L = float(occ_peek_buffer_L)
+        self.occ_hocbf_scale = float(occ_hocbf_scale)
         self.use_guidance = bool(use_guidance)
         self.use_warm_start = bool(use_warm_start)
         self.use_dyn_screen = bool(use_dyn_screen)
@@ -390,6 +422,12 @@ class UnifiedScaleFreeController:
         self.s2_triggers = 0
         self.vor_extra_triggers = 0
         self.physics_triggers = 0
+        self.s15_attempts = 0
+        self.s15_saves = 0
+        self.s15_rej_nomod = 0
+        self.s15_rej_prog = 0
+        self.s15_rej_ode = 0
+        self.occ_triggers = 0
         self.guidance.reset()
         self.tracker.reset()
 
@@ -445,7 +483,25 @@ class UnifiedScaleFreeController:
 
         # 4. Physics Layer 1: Coarse field braking screen + anti-creep / progress-viability check
         #    (ALWAYS retains hard safety & progress veto authority).
-        physics_ok = (not force_s2) and accepts(channels, u_s1, nav_dense, margin=self.margin)
+        if force_s2:
+            physics_ok = False
+        elif self.gate_mode == "magic":
+            physics_ok = accepts(channels, u_s1, nav_dense, margin=self.margin)
+        else:
+            cert_kw = _cert_kwargs(self.field_kwargs)
+            cert_kw.setdefault("obs_packet_age", obs_age_star)
+            physics_ok, _ = accepts_certified(
+                channels,
+                u_s1,
+                nav_dense,
+                drive,
+                fp,
+                backup_raw=obs_dict.get("backup_raw"),
+                backup_zero_raw=obs_dict.get("backup_zero_raw"),
+                min_linear_command=min_linear_command,
+                tier2=(self.gate_mode == "tier1_tier2"),
+                **cert_kw,
+            )
         if physics_ok:
             gdist_now = float(np.hypot(nav_dense.goal[0], nav_dense.goal[1]))
             if gdist_now > 0.15 and max(abs(float(u_s1[0])), abs(float(nav_dense.velocity[0]))) < 0.14:
@@ -556,6 +612,138 @@ class UnifiedScaleFreeController:
                         if interv or mb_clr < 0.02:
                             physics_ok = False
 
+        # 5.5 System-1.5: Fast closed-form dimensionless CBF projection + Iron Rule #2 ODE check
+        if (not physics_ok) and (not force_s2) and self.use_s15_projection:
+            from ..representation import backup_clearance_single, lipschitz_constants, project_command_cbf
+
+            self.s15_attempts += 1
+            stalled_far = (
+                float(np.hypot(nav_dense.goal[0], nav_dense.goal[1])) > 0.65
+                and max(abs(float(u_s1[0])), abs(float(nav_dense.velocity[0]))) < 0.16
+                and self.tracker._stall_ticks >= 2
+            )
+            if not stalled_far:
+                dt_h = (
+                    float(self.s15_dt_hold)
+                    if self.s15_dt_hold is not None
+                    else (0.8 if self.s15_verify_mode == "full" else float(dt_star))
+                )
+                proj_kw = {
+                    k: v
+                    for k, v in self.field_kwargs.items()
+                    if k
+                    in (
+                        "dyn_speed_thresh",
+                        "dyn_const_buffer",
+                        "dyn_conformal_q",
+                        "dt_ref_star",
+                        "dyn_conformal_t_cap",
+                        "dyn_conformal_cap",
+                        "vel_gain",
+                    )
+                }
+                u_proj, modified, _ = project_command_cbf(
+                    drive,
+                    fp,
+                    nav_dense,
+                    u_s1,
+                    cbf_rate=self.s15_cbf_rate,
+                    dt_hold=dt_h,
+                    hocbf_scale=self.s15_hocbf_scale,
+                    cbf_margin=self.s15_cbf_margin,
+                    weights=self.s15_weights,
+                    min_linear_command=min_linear_command,
+                    obs_packet_age=obs_age_star,
+                    **proj_kw,
+                )
+                if not modified:
+                    self.s15_rej_nomod += 1
+                else:
+                    gdist_now = float(np.hypot(nav_dense.goal[0], nav_dense.goal[1]))
+                    anti_creep = not (
+                        gdist_now > 0.45
+                        and max(abs(float(u_proj[0])), abs(float(nav_dense.velocity[0]))) < 0.14
+                    )
+                    prog_ok = anti_creep and (
+                        (not self.s15_progress_check)
+                        or makes_progress(channels, u_proj, margin=0.02, min_v=min_linear_command)
+                    )
+                    if not prog_ok:
+                        self.s15_rej_prog += 1
+                    else:
+                        ode_ok = False
+                        if self.s15_verify_mode == "none":
+                            # Negative control P1-bad: trust 1st-order CBF projection without ODE check!
+                            ode_ok = True
+                        elif self.s15_verify_mode == "brake":
+                            _, interv, mb_clr = self.mppi.certify_action_with_brake(
+                                drive,
+                                fp,
+                                nav_dense,
+                                u_proj,
+                                dt_sim_star=dt_star,
+                                min_linear_command=min_linear_command,
+                            )
+                            ode_ok = (not interv) and (mb_clr > 0.025)
+                        elif self.s15_verify_mode == "tier2_brake":
+                            b_u, max_dt_sub, _ = backup_clearance_single(
+                                drive,
+                                fp,
+                                nav_dense,
+                                u_proj,
+                                steps_per_phase=12,
+                                terminal_hold=0.5,
+                                obs_packet_age=obs_age_star,
+                                **proj_kw,
+                            )
+                            max_obs_v = (
+                                float(np.max(np.linalg.norm(nav_dense.obstacle_velocity, axis=-1)))
+                                if len(nav_dense.points) > 0
+                                else 0.0
+                            )
+                            _, _, l_t = lipschitz_constants(
+                                drive, fp, max_obs_speed=max_obs_v
+                            )
+                            t2_ok = b_u > 0.5 * l_t * max_dt_sub
+                            if t2_ok:
+                                _, interv, mb_clr = self.mppi.certify_action_with_brake(
+                                    drive,
+                                    fp,
+                                    nav_dense,
+                                    u_proj,
+                                    dt_sim_star=dt_star,
+                                    min_linear_command=min_linear_command,
+                                )
+                                ode_ok = (not interv) and (mb_clr > 0.02)
+                        elif self.s15_verify_mode == "full":
+                            safe_seq, min_clr = self.mppi.certify_sequence(
+                                drive,
+                                fp,
+                                nav_dense,
+                                u_proj,
+                                prev_u=prev_u,
+                                min_linear_command=min_linear_command,
+                                dt_sim_star=dt_star,
+                            )
+                            if safe_seq and min_clr > 0.03:
+                                _, interv, mb_clr = self.mppi.certify_action_with_brake(
+                                    drive,
+                                    fp,
+                                    nav_dense,
+                                    u_proj,
+                                    dt_sim_star=dt_star,
+                                    min_linear_command=min_linear_command,
+                                )
+                                ode_ok = (not interv) and (mb_clr > 0.03)
+                        if ode_ok:
+                            u_s1 = u_proj
+                            physics_ok = True
+                            self.s15_saves += 1
+                        else:
+                            self.s15_rej_ode += 1
+            else:
+                self.s15_rej_prog += 1
+
         # 6. Learned Value-of-Replanning (VoR) Gate (can ONLY request helpful extra S2, never veto safety!)
         vor_trigger = False
         if physics_ok and self.use_vor_gate and z_t is not None:
@@ -573,6 +761,10 @@ class UnifiedScaleFreeController:
                 vor_trigger = True
 
         if physics_ok and not vor_trigger:
+            if self.use_occlusion_guard:
+                u_s1 = self._apply_occlusion_guard(
+                    u_s1, drive, fp, nav_dense, dt_star=dt_star, min_linear_command=min_linear_command
+                )
             next_st = drive.step(np.r_[0.0, 0.0, 0.0, nav_dense.velocity], u_s1, dt_star)
             self.tracker.record_execution(False, next_st[3:])
             self.prev_seq = None if chunk is None else np.vstack([chunk[1:], chunk[-1:]])
@@ -633,6 +825,51 @@ class UnifiedScaleFreeController:
             min_linear_command=min_linear_command,
             extra_candidates=extra,
         )
+        if self.use_occlusion_guard:
+            u = self._apply_occlusion_guard(
+                u, drive, fp, nav_dense, dt_star=dt_star, min_linear_command=min_linear_command
+            )
         next_st = drive.step(np.r_[0.0, 0.0, 0.0, nav_dense.velocity], u, dt_star)
         self.tracker.record_execution(True, next_st[3:])
         return u, True
+
+    def _apply_occlusion_guard(
+        self,
+        u: np.ndarray,
+        drive: DimensionlessDrive,
+        fp: PolygonFootprint,
+        nav_dense: Observation,
+        *,
+        dt_star: float,
+        min_linear_command: float,
+    ) -> np.ndarray:
+        """Apply dimensionless blind-corner HOCBF peeking guard while keeping visible safety strictly top-priority."""
+        from ..occlusion import apply_occlusion_peeking_guard, detect_occlusion_frontiers
+
+        occ = detect_occlusion_frontiers(
+            drive,
+            fp,
+            nav_dense,
+            dt_hold=dt_star,
+            v_peek=self.occ_v_peek,
+            peek_buffer_L=self.occ_peek_buffer_L,
+            hocbf_scale=self.occ_hocbf_scale,
+        )
+        u_occ, modified = apply_occlusion_peeking_guard(
+            u, occ, v_cur=float(nav_dense.velocity[0]), min_linear_command=min_linear_command
+        )
+        if not modified:
+            return u
+        # Iron Rule #2: visible collision avoidance strictly overrides blind-corner caution!
+        _, interv, mb_clr = self.mppi.certify_action_with_brake(
+            drive,
+            fp,
+            nav_dense,
+            u_occ,
+            dt_sim_star=dt_star,
+            min_linear_command=min_linear_command,
+        )
+        if (not interv) and mb_clr > 0.02:
+            self.occ_triggers += 1
+            return u_occ
+        return u
