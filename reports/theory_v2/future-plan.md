@@ -79,7 +79,19 @@ Source logs:
 
 ---
 
-## 2. Other Deferred Real-World & Modeling Enhancements (Step 5 / Post-Submission)
+## 2. Archived Case: Clearpath Jackal `BARN-60` (Removed from Main HTML Due to Ceiling Saturation)
+
+> **Archived**: 2026-12-21  
+> **Reason for removal**: Under the 2D kinematic evaluation protocol (`bench_theory_v2_tro_sota.py`), all planners receive the precomputed oracle global path carrot (`world.guidance(pose)`) with zero delay, zero slip, and high Jackal acceleration (`10 m/s²`). Consequently, both `Known DWA` (`100.0% / 0.500 / 7.7 ms`) and `Always-MPPI` (`100.0% / 0.500 / 82.5 ms`) saturate at 100%, providing weak discriminative signal compared with our three zero-leakage hard suites (`6 mm MagRobot`, `Limo/Scout FleetWorld`, `IR-SIM Blind/B4`).
+
+- **Archived locked-seed `RunN_350_ema` results (`n=60`, `runs/theory_v2/rl_s1_sota_runN350ema/summary.json`)**:
+  - `S1` (0% MPPI): **88.3%** strict (53/60), **0.0% CR**, `BScore = 0.435`, `p50 = 6.4 ms`
+  - `S1+S2` (CPU): **100.0%** strict (60/60), **0.0% CR**, **`BScore = 0.500`**, **`S2 = 3.2%`**, **`p50 = 7.8 ms`** (`10.5×` faster than `Always-MPPI 82.5 ms`)
+- **Future Hard-Protocol Upgrade (if re-introduced for paper)**: Evaluate Jackal `BARN-60` **without oracle global path carrot** (goal-only unknown maze) or under **2-step delay + slip/braking mismatch**, or directly in full Gazebo/ROS dynamics against official BARN Challenge baselines.
+
+---
+
+## 3. Other Deferred Real-World & Modeling Enhancements (Step 5 / Post-Submission)
 
 - [ ] **Online Parameter Identification Under Weak Persistent Excitation (PE)**  
   Add a safe, brief startup micro-excitation self-check (1 short accel/brake pulse + small left/right turn pulse in free space) before navigation starts to guarantee full-rank identifiability of `accel_scale`, `yaw_slip`, `yaw_bias*`, and `delay_hat`, paired with covariance-aware conservative clearance inflation whenever PE drops during cruise.
