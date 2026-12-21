@@ -91,11 +91,15 @@ Source logs:
 
 ---
 
-## 3. Other Deferred Real-World & Modeling Enhancements (Step 5 / Post-Submission)
+## 3. Pre-Submission Paper & Hardware Plan (Targeting NMI / NC / SR)
 
+- [ ] **Equal-Budget Representation Control (High Priority for NMI / NC)**  
+  Train a pure end-to-end `LiDAR + Π` (or `v1_points + Π`) baseline with the **exact same 350k-step Shielded-PPO budget and DR pool** as `RunN_350_ema`, and evaluate zero-shot on `6 mm MagRobot All-9`, `Limo/Scout FleetWorld`, plus an **OOD extreme-$\Pi$ extrapolation sweep** ($\Pi_{\text{brk}} \to 0.25$, $\Pi_{\tau_v} \to 0.85$) to isolate the exact contribution of Two-Level Physical Pullback (DCSVF) over pure RL/DR.
+- [ ] **Statistical Significance & Confidence Intervals (Paper Supplement)**  
+  Compute Bootstrap 95% CIs and paired McNemar $p$-values across all 2,300 locked-seed episodes (`runs/theory_v2/rl_s1_sota_runN350ema/`) and tabulate ablations for the manuscript supplement.
 - [ ] **Online Parameter Identification Under Weak Persistent Excitation (PE)**  
   Add a safe, brief startup micro-excitation self-check (1 short accel/brake pulse + small left/right turn pulse in free space) before navigation starts to guarantee full-rank identifiability of `accel_scale`, `yaw_slip`, `yaw_bias*`, and `delay_hat`, paired with covariance-aware conservative clearance inflation whenever PE drops during cruise.
 - [ ] **Higher-Order System-2 Rollout Extension (Optional for High-Speed / Liquid Regimes)**  
-  Evaluate extending System-2's saturated first-order velocity-lag ODE (`sfn_rollout` in `scale_free_nav/rect_kernels.cpp`) with lateral slip velocity $v_y$ (bicycle/skid-steer dynamic model) or fluid viscous-drag/drift terms if real-robot testing on 6 mm MagRobot or high-speed ground vehicles reveals unmodeled higher-order transients.
-- [ ] **Joint Cross-Scale Hardware Validation with Prof. Zhou Mingchuan**  
-  Execute the 3-step zero-shot hardware benchmark (`6 mm MagRobot ↔ 0.32 m LIMO / 0.61 m SCOUT`) and project real closed-loop trajectories onto the parameter-free Phase I/II/III collapse diagram.
+  Evaluate extending System-2's saturated first-order velocity-lag ODE (`sfn_rollout` in `scale_free_nav/rect_kernels.cpp`) with lateral slip velocity $v_y$ (bicycle/skid-steer dynamic model) or fluid viscous-drag/drift terms ($\Pi_{\text{drift}} = \|v_{\text{flow}}\|/v_{\max}$) if real-robot testing on 6 mm MagRobot or high-speed ground vehicles reveals unmodeled higher-order transients.
+- [ ] **Joint Cross-Scale Hardware Validation with Prof. Zhou Mingchuan (Step 5 — Decisive Gate for NMI / NC / SR)**  
+  Execute the 3-step zero-shot hardware benchmark using frozen `RunN_350_ema` (`2.28 MB`) on **`6 mm MagRobot` (vs. `STTRL-DVO`) ↔ `0.32 m LIMO / 0.61 m SCOUT` (onboard CPU, with real slip/payload shift vs. `BR-MPPI`)** and project real closed-loop trajectories onto the parameter-free Phase I/II/III collapse diagram (optional 3rd scale or fluid-flow trial for *Science Robotics* stretch).
