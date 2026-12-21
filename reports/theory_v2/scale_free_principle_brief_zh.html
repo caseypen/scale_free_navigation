@@ -3703,10 +3703,235 @@
         </figcaption>
       </figure>
 
-      <h3 id="sec4-train">4.4 统一冻结策略的闭环 Safe-RL 训练范式（无量纲 Shielded-PPO）</h3>
+      <h3 id="sec4-train">4.4 统一冻结策略的网络结构与闭环 Safe-RL 训练范式（无量纲 Shielded-PPO）</h3>
       <p>
-        为彻底打破模仿学习（离线开环克隆）在未知分布偏移下的误差累积与宽车体保守死锁，我们对 <strong>2.28 MB（564,748 参数）</strong> 共享策略实施了<strong>完全基于白金汉 Π 群的闭环安全强化学习（Scale-Free Shielded-PPO）</strong>：先以四域无量纲原生 <code>F₂^proj</code> 专家轨迹完成先验热启动，再在 12 并行 C++17 零泄露多域仿真器中执行 <strong>350,208 步闭环 PPO 精调</strong>（单卡 RTX 4090 仅耗时 <strong>8.6 分钟 / 515 s</strong>，~585 steps/s，约为单平台 3M RL 训练步数的 <strong>1/8.6</strong>），并以 EMA（decay = 0.985）锁定单一冻结权重用于 § 5 全部跨尺度零样本评测。
+        为彻底打破模仿学习（离线开环克隆）在未知分布偏移下的误差累积与宽车体保守死锁，我们对 <strong>2.28 MB（564,748 参数）</strong> 共享策略 <code>UnifiedDCSVFPolicy</code> 实施了<strong>完全基于白金汉 Π 群的闭环安全强化学习（Scale-Free Shielded-PPO）</strong>：先以四域无量纲原生 <code>F₂^proj</code> 专家轨迹完成先验热启动，再在 12 并行 C++17 零泄露多域仿真器中执行 <strong>350,208 步闭环 PPO 精调</strong>（单卡 RTX 4090 仅耗时 <strong>8.6 分钟 / 515 s</strong>，~585 steps/s，约为单平台 3M RL 训练步数的 <strong>1/8.6</strong>），并以 EMA（decay = 0.985）锁定单一冻结权重用于 § 5 全部跨尺度零样本评测。下图给出 System-1 策略网络的逐层结构与张量维度：
       </p>
+
+      <figure class="fig" id="fig4b-s1">
+        <svg viewBox="0 0 1160 478" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:-apple-system,'PingFang SC','Noto Sans CJK SC','Microsoft YaHei',sans-serif;">
+          <defs>
+            <linearGradient id="s1Bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f8fafc"/>
+              <stop offset="100%" stop-color="#f1f5f9"/>
+            </linearGradient>
+            <linearGradient id="s1Blue" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0284c7"/>
+              <stop offset="100%" stop-color="#0369a1"/>
+            </linearGradient>
+            <linearGradient id="s1Teal" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0d9488"/>
+              <stop offset="100%" stop-color="#0f766e"/>
+            </linearGradient>
+            <linearGradient id="s1Indigo" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#1e3a8a"/>
+              <stop offset="100%" stop-color="#0f172a"/>
+            </linearGradient>
+            <linearGradient id="s1Amber" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#d97706"/>
+              <stop offset="100%" stop-color="#b45309"/>
+            </linearGradient>
+            <marker id="s1Arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#334155"/>
+            </marker>
+            <marker id="s1ArrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b45309"/>
+            </marker>
+            <marker id="s1ArrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0f766e"/>
+            </marker>
+            <marker id="s1ArrMuted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#94a3b8"/>
+            </marker>
+          </defs>
+
+          <!-- Canvas Background & Header -->
+          <rect x="0" y="0" width="1160" height="478" rx="14" fill="url(#s1Bg)" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="14" y="12" width="1132" height="36" rx="8" fill="url(#s1Indigo)"/>
+          <text x="28" y="35" font-size="13.2" font-weight="800" fill="#ffffff">System-1 统一冻结网络逐层结构（UnifiedDCSVFPolicy · 564,748 参数 · 2.28 MB · 单核 CPU 0.09–2.1 ms）</text>
+          <rect x="975" y="19" width="158" height="22" rx="11" fill="rgba(16,185,129,0.22)" stroke="#34d399" stroke-width="1"/>
+          <text x="1054" y="34" text-anchor="middle" font-size="10.2" font-weight="700" fill="#a7f3d0">镜像等变误差 1.1×10⁻¹⁶</text>
+
+          <!-- ==================== COL 1: INPUTS (x=14..186) ==================== -->
+          <text x="100" y="68" text-anchor="middle" font-size="11" font-weight="800" fill="#475569">① 无量纲输入张量</text>
+
+          <!-- Input A: 4x11x11 DCSVF -->
+          <rect x="14" y="78" width="172" height="122" rx="9" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
+          <rect x="14" y="78" width="172" height="26" rx="8" fill="url(#s1Blue)"/>
+          <text x="100" y="95" text-anchor="middle" font-size="10.8" font-weight="700" fill="#ffffff">DCSVF 四层动作图像</text>
+          <text x="100" y="122" text-anchor="middle" font-size="12" font-weight="800" fill="#0369a1">X_field ∈ ℝ^(4×11×11)</text>
+          <!-- Mini 4-channel stacked grid icon -->
+          <rect x="34" y="132" width="24" height="24" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+          <text x="46" y="148" text-anchor="middle" font-size="9.5" font-weight="800" fill="#b45309">F₀</text>
+          <rect x="66" y="132" width="24" height="24" rx="3" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.2"/>
+          <text x="78" y="148" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0369a1">F₁</text>
+          <rect x="98" y="132" width="28" height="24" rx="3" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="112" y="148" text-anchor="middle" font-size="8.8" font-weight="800" fill="#b91c1c">F₂ᵖ</text>
+          <rect x="134" y="132" width="24" height="24" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+          <text x="146" y="148" text-anchor="middle" font-size="9.5" font-weight="800" fill="#6d28d9">F₃</text>
+          <text x="100" y="175" text-anchor="middle" font-size="9.2" fill="#475569">可达 / CBF / 投影备份 / 目标</text>
+          <text x="100" y="190" text-anchor="middle" font-size="9" font-weight="600" fill="#0f766e">800× 缩放误差 &lt; 10⁻¹²</text>
+
+          <!-- Input B: Optional Polar (Zero-gated) -->
+          <rect x="14" y="214" width="172" height="72" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5,3"/>
+          <text x="100" y="234" text-anchor="middle" font-size="10.2" font-weight="700" fill="#64748b">远距极坐标（已零门控）</text>
+          <text x="100" y="252" text-anchor="middle" font-size="10.4" font-weight="700" fill="#475569">X_polar = 0 ∈ ℝ^(4×64)</text>
+          <text x="100" y="271" text-anchor="middle" font-size="8.9" fill="#64748b">context_route="field" 防米制泄露</text>
+
+          <!-- Input C: 15-D Aux -->
+          <rect x="14" y="300" width="172" height="122" rx="9" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+          <rect x="14" y="300" width="172" height="26" rx="8" fill="url(#s1Amber)"/>
+          <text x="100" y="317" text-anchor="middle" font-size="10.8" font-weight="700" fill="#ffffff">15 维无量纲物理辅助量</text>
+          <text x="100" y="344" text-anchor="middle" font-size="11.4" font-weight="800" fill="#92400e">a_norm = (a − μ) / σ ∈ ℝ¹⁵</text>
+          <text x="100" y="364" text-anchor="middle" font-size="9.1" fill="#334155">• 速度 &amp; 目标 (v*, ω*, d_g*, sin/cos θ)</text>
+          <text x="100" y="381" text-anchor="middle" font-size="9.1" fill="#334155">• 6 维白金汉 Π 群 + 长宽比 aspect</text>
+          <text x="100" y="398" text-anchor="middle" font-size="9.1" fill="#334155">• 无量纲步长 Δt* + 上步指令 u_prev*</text>
+          <text x="100" y="414" text-anchor="middle" font-size="8.8" font-weight="600" fill="#b45309">统计量 (μ, σ) 随权重冻结</text>
+
+          <!-- Arrows Col1 -> Col2 -->
+          <line x1="186" y1="138" x2="212" y2="138" stroke="#334155" stroke-width="2" marker-end="url(#s1Arr)"/>
+          <line x1="186" y1="250" x2="212" y2="250" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#s1ArrMuted)"/>
+          <line x1="186" y1="360" x2="212" y2="360" stroke="#b45309" stroke-width="2" marker-end="url(#s1ArrAmber)"/>
+
+          <!-- ==================== COL 2: BRANCH ENCODERS (x=214..456) ==================== -->
+          <text x="335" y="68" text-anchor="middle" font-size="11" font-weight="800" fill="#475569">② 多分支特征编码器（DCSVFCondEncoder）</text>
+
+          <!-- Spatial 2D-CNN -->
+          <rect x="214" y="78" width="242" height="122" rx="9" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
+          <text x="226" y="98" font-size="10.8" font-weight="800" fill="#0369a1">空间动作场 2D-CNN</text>
+          <text x="444" y="98" text-anchor="end" font-size="9.4" font-weight="700" fill="#0284c7">206,064 参数</text>
+          <rect x="224" y="106" width="222" height="24" rx="5" fill="#f0f9ff" stroke="#bae6fd"/>
+          <text x="335" y="122" text-anchor="middle" font-size="9.6" font-weight="600" fill="#0c4a6e">Conv2d(4→16, 3×3, s=1) + SiLU → (16×9×9)</text>
+          <rect x="224" y="136" width="222" height="24" rx="5" fill="#f0f9ff" stroke="#bae6fd"/>
+          <text x="335" y="152" text-anchor="middle" font-size="9.6" font-weight="600" fill="#0c4a6e">Conv2d(16→32, 3×3, s=1) + SiLU → (32×7×7)</text>
+          <rect x="224" y="166" width="222" height="24" rx="5" fill="#e0f2fe" stroke="#38bdf8"/>
+          <text x="335" y="182" text-anchor="middle" font-size="9.6" font-weight="700" fill="#0369a1">Flatten(1568) → Linear(1568→128) + SiLU</text>
+
+          <!-- Polar 1D-CNN (Cached Zero) -->
+          <rect x="214" y="214" width="242" height="72" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5,3"/>
+          <text x="226" y="233" font-size="10.2" font-weight="700" fill="#64748b">极坐标 1D-CNN（推理零缓存）</text>
+          <text x="444" y="233" text-anchor="end" font-size="9.2" fill="#64748b">78,952 参数</text>
+          <text x="335" y="253" text-anchor="middle" font-size="9.3" fill="#64748b">3× Circular Conv1d(4→24→48→64) + SiLU</text>
+          <text x="335" y="271" text-anchor="middle" font-size="9.3" font-weight="600" fill="#64748b">Linear(512→128) → 常值缓存 pol₀ ∈ ℝ¹²⁸</text>
+
+          <!-- Aux MLP -->
+          <rect x="214" y="300" width="242" height="122" rx="9" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+          <text x="226" y="320" font-size="10.8" font-weight="800" fill="#92400e">物理参数 Π 编码器（aux_net）</text>
+          <text x="444" y="320" text-anchor="end" font-size="9.4" font-weight="700" fill="#d97706">10,848 参数</text>
+          <rect x="224" y="332" width="222" height="28" rx="5" fill="#fffbeb" stroke="#fde68a"/>
+          <text x="335" y="350" text-anchor="middle" font-size="10" font-weight="600" fill="#78350f">Linear(15 → 96) + SiLU</text>
+          <rect x="224" y="368" width="222" height="28" rx="5" fill="#fef3c7" stroke="#f59e0b"/>
+          <text x="335" y="386" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e">Linear(96 → 96) + SiLU → h_aux ∈ ℝ⁹⁶</text>
+          <text x="335" y="412" text-anchor="middle" font-size="9" fill="#92400e">同时输出至 Π-FiLM 调制与顶层残差拼接</text>
+
+          <!-- Arrows Col2 -> Col3 (exact forward() topology) -->
+          <path d="M 456 112 L 498 112" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#s1Arr)"/>
+          <path d="M 456 250 L 470 250 L 470 126 L 498 126" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#s1ArrMuted)"/>
+          <!-- h_aux to FiLM (y=206) and Fusion (y=310) -->
+          <path d="M 456 352 L 478 352 L 478 206 L 498 206" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#s1ArrAmber)"/>
+          <path d="M 478 310 L 498 310" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#s1ArrAmber)"/>
+
+          <!-- ==================== COL 3: FiLM & FUSION (x=488..728) ==================== -->
+          <text x="608" y="68" text-anchor="middle" font-size="11" font-weight="800" fill="#475569">③ Π-FiLM 条件调制与融合</text>
+          <rect x="488" y="78" width="240" height="344" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.6"/>
+
+          <!-- Concat + LN -->
+          <rect x="500" y="92" width="216" height="44" rx="7" fill="#f0fdfa" stroke="#5eead4"/>
+          <text x="608" y="111" text-anchor="middle" font-size="10.2" font-weight="700" fill="#0f766e">Concat([sp, pol₀]) → ℝ²⁵⁶</text>
+          <text x="608" y="128" text-anchor="middle" font-size="9.5" fill="#134e4a">LayerNorm(256)（512 参数）</text>
+
+          <line x1="608" y1="136" x2="608" y2="156" stroke="#0f766e" stroke-width="1.8" marker-end="url(#s1ArrTeal)"/>
+
+          <!-- FiLM block -->
+          <rect x="500" y="158" width="216" height="96" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4"/>
+          <text x="608" y="176" text-anchor="middle" font-size="10.6" font-weight="800" fill="#92400e">Π-FiLM 仿射特征调制</text>
+          <text x="608" y="194" text-anchor="middle" font-size="9.4" fill="#78350f">geo_film: Linear(96 → 512)（49,664 参数）</text>
+          <text x="608" y="211" text-anchor="middle" font-size="9.4" fill="#78350f">切分为缩放 γ ∈ ℝ²⁵⁶ 与偏置 β ∈ ℝ²⁵⁶</text>
+          <rect x="512" y="219" width="192" height="25" rx="5" fill="#ffffff" stroke="#fcd34d"/>
+          <text x="608" y="236" text-anchor="middle" font-size="10.4" font-weight="800" fill="#b45309">geo' = LN(geo) ⊙ (1 + γ) + β</text>
+
+          <line x1="608" y1="254" x2="608" y2="274" stroke="#0f766e" stroke-width="1.8" marker-end="url(#s1ArrTeal)"/>
+
+          <!-- Fusion MLP -->
+          <rect x="500" y="276" width="216" height="68" rx="8" fill="#f0fdfa" stroke="#0d9488"/>
+          <text x="608" y="294" text-anchor="middle" font-size="10.2" font-weight="700" fill="#0f766e">Concat([geo'(256), h_aux(96)]) → ℝ³⁵²</text>
+          <text x="608" y="313" text-anchor="middle" font-size="9.8" font-weight="700" fill="#134e4a">Linear(352 → 192) + LN(192) + SiLU</text>
+          <text x="608" y="332" text-anchor="middle" font-size="9.1" fill="#0f766e">fuse 层：68,160 参数</text>
+
+          <line x1="608" y1="344" x2="608" y2="364" stroke="#0f766e" stroke-width="2" marker-end="url(#s1ArrTeal)"/>
+
+          <!-- Shared Latent Output Badge -->
+          <rect x="504" y="366" width="208" height="44" rx="8" fill="url(#s1Teal)"/>
+          <text x="608" y="386" text-anchor="middle" font-size="11.4" font-weight="800" fill="#ffffff">共享物理隐表征 c_t ∈ ℝ¹⁹²</text>
+          <text x="608" y="402" text-anchor="middle" font-size="9.2" fill="#ccfbf1">编码器总计 414,200 参数</text>
+
+          <!-- Arrows Col3 -> Col4 (Split to Head 1 and Head 2) -->
+          <path d="M 712 388 L 742 388 L 742 152 L 760 152" fill="none" stroke="#1e3a8a" stroke-width="2.2" marker-end="url(#s1Arr)"/>
+          <path d="M 742 332 L 760 332" fill="none" stroke="#0f766e" stroke-width="2.2" marker-end="url(#s1ArrTeal)"/>
+
+          <!-- ==================== COL 4: DUAL HEADS (x=762..1146) ==================== -->
+          <text x="954" y="68" text-anchor="middle" font-size="11" font-weight="800" fill="#475569">④ 解耦双头输出（动作快策略 + GRU 风险门控）</text>
+
+          <!-- Head 1: Action Chunk Policy Head (bc_head) -->
+          <rect x="762" y="78" width="384" height="172" rx="10" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.8"/>
+          <rect x="762" y="78" width="384" height="28" rx="9" fill="url(#s1Indigo)"/>
+          <text x="776" y="96" font-size="11" font-weight="800" fill="#ffffff">Head 1 · 动作块策略头 bc_head（Actor）</text>
+          <text x="1134" y="96" text-anchor="end" font-size="9.6" font-weight="700" fill="#fde047">119,312 参数</text>
+
+          <rect x="774" y="116" width="166" height="28" rx="5" fill="#eff6ff" stroke="#93c5fd"/>
+          <text x="857" y="134" text-anchor="middle" font-size="9.8" font-weight="700" fill="#1e3a8a">Linear(192→256) + SiLU</text>
+          <line x1="940" y1="130" x2="962" y2="130" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#s1Arr)"/>
+          <rect x="964" y="116" width="170" height="28" rx="5" fill="#eff6ff" stroke="#93c5fd"/>
+          <text x="1049" y="134" text-anchor="middle" font-size="9.8" font-weight="700" fill="#1e3a8a">Linear(256→256) + SiLU</text>
+
+          <path d="M 1049 144 L 1049 158 L 954 158 L 954 166" fill="none" stroke="#1e3a8a" stroke-width="1.6" marker-end="url(#s1Arr)"/>
+
+          <rect x="774" y="168" width="360" height="36" rx="6" fill="#ecfdf5" stroke="#10b981" stroke-width="1.4"/>
+          <text x="954" y="184" text-anchor="middle" font-size="10.4" font-weight="800" fill="#065f46">Linear(256→16) + Tanh → 8 步无量纲动作块 u*_(1:8) ∈ [−1, 1]^(8×2)</text>
+          <text x="954" y="199" text-anchor="middle" font-size="9.1" fill="#047857">首步 u*₁ 直驱执行 / S1.5 HOCBF 护栏；后 7 步 u*_(2:8) 热启动 S2 MPPI</text>
+
+          <!-- RL Training only note -->
+          <rect x="774" y="212" width="360" height="28" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="4,3"/>
+          <text x="954" y="230" text-anchor="middle" font-size="9.1" fill="#475569">RL 训练期临时附加：高斯 std (2 参) + Critic MLP(192→160→96→1)，部署时完全裁剪</text>
+
+          <!-- Head 2: Temporal VoR & Frontier GRU Head -->
+          <rect x="762" y="264" width="384" height="158" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.6"/>
+          <rect x="762" y="264" width="384" height="26" rx="9" fill="url(#s1Teal)"/>
+          <text x="776" y="281" font-size="10.8" font-weight="800" fill="#ffffff">Head 2 · 时序价值门控 TemporalVoRHead（GRU 记忆）</text>
+          <text x="1134" y="281" text-anchor="end" font-size="9.5" font-weight="700" fill="#ccfbf1">31,236 参数</text>
+
+          <!-- cond_proj + hist -> GRUCell -->
+          <rect x="774" y="299" width="174" height="46" rx="6" fill="#f0fdfa" stroke="#5eead4"/>
+          <text x="861" y="317" text-anchor="middle" font-size="9.4" font-weight="700" fill="#0f766e">cond_proj: 192→32 (LN+SiLU)</text>
+          <text x="861" y="335" text-anchor="middle" font-size="9.1" fill="#134e4a">⊕ 8 维因果时序史 hist → ℝ⁴⁰</text>
+
+          <line x1="948" y1="322" x2="972" y2="322" stroke="#0f766e" stroke-width="1.8" marker-end="url(#s1ArrTeal)"/>
+
+          <rect x="974" y="299" width="160" height="46" rx="6" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.4"/>
+          <text x="1054" y="318" text-anchor="middle" font-size="10.6" font-weight="800" fill="#115e59">GRUCell(40 → 64)</text>
+          <text x="1054" y="335" text-anchor="middle" font-size="9.1" fill="#0f766e">隐状态 z_t ∈ ℝ⁶⁴ (20.4k 参)</text>
+
+          <!-- Split to vor_head & frontier_head -->
+          <path d="M 1015 345 L 1015 356 L 861 356 L 861 364" fill="none" stroke="#0f766e" stroke-width="1.5" marker-end="url(#s1ArrTeal)"/>
+          <path d="M 1054 345 L 1054 364" fill="none" stroke="#0f766e" stroke-width="1.5" marker-end="url(#s1ArrTeal)"/>
+
+          <rect x="774" y="366" width="174" height="46" rx="6" fill="#fffbeb" stroke="#f59e0b"/>
+          <text x="861" y="384" text-anchor="middle" font-size="9.5" font-weight="800" fill="#92400e">vor_head: (67→32→3)</text>
+          <text x="861" y="401" text-anchor="middle" font-size="8.9" fill="#78350f">[risk, Δprog, Δcost] 决定 S2 唤醒</text>
+
+          <rect x="960" y="366" width="174" height="46" rx="6" fill="#eff6ff" stroke="#60a5fa"/>
+          <text x="1047" y="384" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1e3a8a">frontier_head: (72→32→1)</text>
+          <text x="1047" y="401" text-anchor="middle" font-size="8.9" fill="#1e40af">对局部可见前沿打分引导 S2</text>
+
+          <!-- Footer Summary Bar -->
+          <rect x="14" y="436" width="1132" height="30" rx="7" fill="#e2e8f0" stroke="#cbd5e1"/>
+          <text x="580" y="455" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1e293b">参数分解：2D-CNN (206k) + 极坐标缓存 (79k) + Aux/FiLM/Fuse (129k) + 动作头 bc_head (119k) + GRU 门控 (31k) = 564,748 参数（2.28 MB）</text>
+        </svg>
+        <figcaption>
+          <strong>图 4B · System-1 统一冻结神经策略（<code>UnifiedDCSVFPolicy</code>）逐层网络结构与张量维度。</strong>
+          网络将 <code>4×11×11</code> 规范可行性场经 2 层 3×3 卷积压成 128 维几何特征，通过 15 维无量纲物理向量 <code>a_norm</code> 生成 <strong>Π-FiLM 仿射缩放/偏置 (γ, β)</strong> 完成动力学条件调制，再经融合层输出 192 维共享隐表征 <code>c_t</code>，分别驱动无记忆快速动作块头（<code>bc_head</code>，输出 8 步无量纲动作序列）与 64 维 GRU 时序风险/前沿门控（<code>TemporalVoRHead</code>）。
+        </figcaption>
+      </figure>
 
       <div class="grid-2">
         <div class="mini-card" style="border-top:3px solid #0284c7;">
