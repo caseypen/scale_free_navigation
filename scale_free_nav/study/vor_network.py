@@ -92,8 +92,12 @@ class TemporalTracker:
             d_gbearing = float(np.clip(diff_ang / dt, -4.0, 4.0))
 
         # Low progress detection whenever outside goal tolerance
-        if gdist > 0.25 and d_gdist < 0.12:
+        # Do not misclassify fast forward motion toward a sliding-carrot subgoal as a stall
+        v_toward = v * math.cos(gbearing)
+        if gdist > 0.25 and d_gdist < 0.12 and v_toward < 0.35:
             self._stall_ticks = min(self._stall_ticks + 1, 25)
+        elif v_toward >= 0.35:
+            self._stall_ticks = 0
         else:
             self._stall_ticks = max(0, self._stall_ticks - 2)
 
@@ -528,9 +532,10 @@ class UnifiedScaleFreeController:
 
         # 5. Physics Layer 2: Dynamic-only & dense-scan anti-aliasing verification + static-stall escape.
         #    When sensor resolution exceeds the 32-ray DCSVF discretization (M > 48), guard moving rays
-        #    with a dynamic-only multi-backup cushion so fast movers cannot alias between subsampled beams.
-        #    When no dynamic hazard is nearby and the robot stalls for >=4 steps far from goal, invoke
-        #    geodesic-guided System 2 to break static local minima cleanly.
+        #    with (a) a dimensionless TTC*-CPA oncoming corridor screen (catching fast oncoming movers
+        #    before braking distance is violated) and (b) a dynamic-only multi-backup cushion so fast
+        #    movers cannot alias between subsampled beams.
+        ttc_bypass_s15 = False
         if physics_ok and self.use_dyn_screen and len(nav_dense.points) > 0:
             obs_spd = (
                 np.linalg.norm(nav_dense.obstacle_velocity, axis=-1)
@@ -539,13 +544,28 @@ class UnifiedScaleFreeController:
             )
             pts_d = np.linalg.norm(nav_dense.points, axis=-1)
             dense_scan = len(nav_dense.points) > 48
+            if dense_scan and len(obs_spd) > 0 and obs_age_star <= 1e-6:
+                fast_m = obs_spd >= max(self.mppi.cfg.dyn_speed_thresh, 0.35)
+                if np.any(fast_m):
+                    pf = nav_dense.points[fast_m]
+                    vf = nav_dense.obstacle_velocity[fast_m]
+                    v_rel = vf - np.array([float(nav_dense.velocity[0]), 0.0])[None, :]
+                    df = pts_d[fast_m]
+                    dot_pv = pf[:, 0] * v_rel[:, 0] + pf[:, 1] * v_rel[:, 1]
+                    v_close = -dot_pv / np.maximum(df, 1e-6)
+                    vr2 = np.sum(v_rel * v_rel, axis=-1)
+                    t_cpa = np.clip(-dot_pv / np.maximum(vr2, 1e-6), 0.0, 4.5)
+                    d_cpa = np.linalg.norm(pf + v_rel * t_cpa[:, None], axis=-1)
+                    if np.any((v_close > 0.65) & (df / np.maximum(v_close, 1e-4) < 3.6) & (d_cpa < 1.15) & (df < 8.5)):
+                        physics_ok = False
+                        ttc_bypass_s15 = True
             dyn_mask = (
                 (obs_spd >= self.mppi.cfg.dyn_speed_thresh) & (pts_d <= (3.4 if dense_scan else 2.6))
                 if len(obs_spd) > 0
                 else np.zeros(len(pts_d), dtype=bool)
             )
             near_dyn = bool(np.any(dyn_mask))
-            if (not near_dyn) and self.tracker._stall_ticks >= 4:
+            if physics_ok and (not near_dyn) and self.tracker._stall_ticks >= 4:
                 physics_ok = False
             dense_close = bool(dense_scan and float(np.min(pts_d)) <= 1.6)
             if physics_ok and (near_dyn or dense_close):
@@ -613,7 +633,7 @@ class UnifiedScaleFreeController:
                             physics_ok = False
 
         # 5.5 System-1.5: Fast closed-form dimensionless CBF projection + Iron Rule #2 ODE check
-        if (not physics_ok) and (not force_s2) and self.use_s15_projection:
+        if (not physics_ok) and (not force_s2) and (not ttc_bypass_s15) and self.use_s15_projection:
             from ..representation import backup_clearance_single, lipschitz_constants, project_command_cbf
 
             self.s15_attempts += 1

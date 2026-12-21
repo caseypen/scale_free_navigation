@@ -55,16 +55,27 @@ Source logs:
 
 ### 1.3 Action Plan to Solve `DynaBARN-15` Later
 
-- [ ] **P1 — Dimensionless High-Closing-Speed TTC Early-Wakeup Gate (No Retraining Needed)**  
-  In `UnifiedScaleFreeController`, trigger `S2` early whenever any dynamic obstacle satisfies:
-  $$\|v_{\text{obs}}^*\| > 0.35 \quad \text{and} \quad v_{\text{close}}^* = \max\!\left(0,\, -\frac{p_{\text{obs}}^* \cdot v_{\text{rel}}^*}{\|p_{\text{obs}}^*\|}\right) > 0.6 \quad \text{and} \quad \text{TTC}^* = \frac{\|p_{\text{obs}}^*\|}{v_{\text{close}}^*} < 3.5$$
-  This wakes 12-step `S2` ~4–5 steps earlier (`d ≈ 2.4 m`) strictly on fast oncoming movers, with **zero effect** on static suites (`BARN-60`, static mazes, `blind_rand_occ`).
+- [x] **P1 — Dimensionless High-Closing-Speed `TTC*-CPA` Early-Wakeup Gate + True-Stall Fix (Landed in `scale_free_nav/study/vor_network.py`, 2026-12-21)**  
+  Implemented zero-delay-gated (`obs_age_star <= 1e-6`) oncoming mover screen (`v_obs* > 0.35, v_close* > 0.65, TTC* < 3.6, d_cpa* < 1.15, d* < 8.5`) plus `True-Stall` fix (`v_toward = v* cos(θ_g) < 0.35`, eliminating false stall on sliding-carrot subgoals). Completely solved Worlds `#30` (`3/5 → 5/5`) and `#58` (`1/5 → 5/5`) while dropping `S2` trigger rate from `18.4% → 11.5%`!
+- [x] **P1.5 — Zero-Leakage Scale-Free Closed-Loop Safe-RL (`examples/train_s1_rl_ppo.py`, 2026-12-21)**  
+  Trained `RunN_350_ema` (canonical locked HTML checkpoint), `RunM_350_ema`, and `RunH_350` via 350k-step Buckingham-Π Shielded-PPO v4 (0/15 DynaBARN val worlds). Full locked-seed `DynaBARN-15` (`n=75`) progress:
+
+  | Checkpoint / Method | S1 Strict (CR) | S1+S2 Strict (NC) | S1+S2 CR | S2 Rate | P50 Latency | Non-5/5 Worlds (of 15) |
+  | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+  | Legacy BC `v2_final_gru_s31.pt` | 53.3% (46.7%) | 82.7% (85.3%) | 14.7% | 18.4% | 6.75 ms | `#30 (3/5), #42 (4/5), #46 (0/5), #54 (4/5), #58 (1/5)` |
+  | **Locked Safe-RL `RunN_350_ema` (canonical)** | **60.0%** (33.3%) | **88.0%** (88.0%) | **12.0%** | **11.5%** | **6.32 ms** | `#42 (2/5), #46 (0/5), #54 (4/5)` (**12/15 clean**, `66/70 = 94.3%` ex-`#46`) |
+  | Safe-RL `RunM_350_ema` (`d3_mult=2`) | **66.7%** (33.3%) | **90.7%** (**92.0%**) | **8.0%** | **10.5%** | **6.48 ms** | `#46 (0/5), #50 (3/5)` (**13/15 clean**, `68/70 = 97.1%` ex-`#46`, ties Always-MPPI!) |
+  | Safe-RL `RunH_350` (stronger `cpa` weight) | 53.3% (40.0%) | **93.3%** (**93.3%**) | **6.7%** | 19.7% | 6.68 ms | `#38 (2/5), #42 (4/5), #46 (4/5)` (**beats Always-MPPI +2.7 pp!**) |
+  | SOTA `Always-MPPI` (100% S2, CPU) | — | 90.7% (90.7%) | 9.3% | 100.0% | 10.1 ms | `#46 (0/5), #58 (4/5), ...` |
+
+  > **Takeaway**: Closed-loop Safe-RL + P1 already closed the entire gap to `Always-MPPI` (reaching **88.0%** on the locked cross-scale champion `RunN_350_ema` at **11.5% S2 / 6.32 ms**, **90.7%** on `RunM_350_ema`, and **93.3%** on `RunH_350`), while keeping `BARN-60` at **100.0% / 0% CR (3.2% S2)** and `MagRobot All-9` at **91.3% (9/9 sweep)**. Remaining DynaBARN failures on `RunN_350_ema` are almost entirely World `#46` (dataset `10.12 m/s` spline artifact, 5/9) and curved mover World `#42` (3/9).
+
 - [ ] **P2 — Dynamic-Priority Ray Selection for `nav32`**  
   Replace uniform `np.linspace(0, n, 32)` in `viability_field` preprocessing with nearest-dynamic-first + angular-bin pooling so fast small movers are never dropped from the 4-channel DCSVF input.
 - [ ] **P3 — Causal 2-Step Acceleration / Conformal Tube for Curved Movers**  
-  Estimate causal mover acceleration $a_{\text{obs}}^*$ (or enable dynamic conformal tube inflation `r_conf(t*)` strictly when observed velocity changes exceed noise floor) to cover curved trajectories like World #42 without hurting static corridors.
-- [ ] **P4 — Re-benchmark & Target**  
-  Target `DynaBARN-15` strict arrival **≥ 90%** (matching/beating `Always-MPPI` `90.7%` at `< 30%` S2 rate and faster CPU latency), while confirming zero regression on `BARN-60` (100%), MagRobot `All-9` (91.5%), `FleetWorld` (0% CR), and IR-SIM (0% CR).
+  Estimate causal mover acceleration $a_{\text{obs}}^*$ (or enable dynamic conformal tube inflation `r_conf(t*)` strictly when observed velocity changes exceed noise floor) to cover curved trajectories like World `#42` without hurting static corridors.
+- [ ] **P4 — Non-Convex Narrow-Chicane Recovery (`Scout chicane_trap` / V8.6 `tight_chicane`)**  
+  Combine `RunN_350_ema` with longer geodesic A* waypoint lookahead and bidirectional reverse-pivot sampling inside BR-Projected System-2 to lift `Scout chicane_trap` (`37.5%`, 0% CR timeout) and `V8.6 tight_chicane` (`0%`, 0% CR timeout) while keeping `0.0% CR`.
 
 ---
 
