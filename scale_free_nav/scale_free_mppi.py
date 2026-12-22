@@ -87,42 +87,71 @@ class ScaleFreeMPPIConfig:
     proj_weights: tuple[float, float] = (1.0, 0.35)
 
 
-def _solve_rc_propess_weights(costs: np.ndarray, ess_ratio: float, lam_min: float, lam_max: float) -> tuple[np.ndarray, float]:
-    """Scale-invariant relative ESS temperature bisection (RC-PropESS)."""
+def _solve_rc_propess_weights(
+    costs: np.ndarray, ess_ratio: float, lam_min: float, lam_max: float
+) -> tuple[np.ndarray, float]:
+    """Scale-invariant relative ESS temperature bisection (Theorem 5.1, RC-PropESS).
+
+    Normalizes shifted costs by their exact range before geometric bisection so that
+    positive affine cost transformations J' = a*J + b (a > 0) produce identical weights
+    and scaled temperature lambda' = a*lambda up to floating-point rounding.
+    """
     n = len(costs)
     if n == 1:
-        return np.ones(1, dtype=float), lam_min
-    c_shift = costs - float(np.min(costs))
-    if float(np.max(c_shift)) < 1e-9:
-        return np.full(n, 1.0 / n, dtype=float), lam_max
+        return np.ones(1, dtype=float), float(lam_min)
+    c = np.asarray(costs, dtype=float)
+    c_min = float(np.min(c))
+    c_shift = c - c_min
+    c_max = float(np.max(c_shift))
+    c_scale_ref = float(np.max(np.abs(c)))
+    if c_max <= 0.0 or c_max <= 1e-13 * c_scale_ref:
+        return np.full(n, 1.0 / n, dtype=float), float(lam_max)
+
+    c_norm = c_shift / c_max
     target_ess = float(np.clip(ess_ratio * n, 2.0, float(n)))
 
-    def weights_and_ess(lam: float):
-        z = -c_shift / max(lam, 1e-9)
+    def weights_and_ess(tau: float):
+        z = -c_norm / tau
         z -= float(np.max(z))
         w = np.exp(z)
         w /= float(np.sum(w))
         ess = 1.0 / float(np.sum(w * w))
         return w, ess
 
-    w_lo, ess_lo = weights_and_ess(lam_min)
-    if ess_lo >= target_ess:
-        return w_lo, lam_min
-    w_hi, ess_hi = weights_and_ess(lam_max)
-    if ess_hi <= target_ess:
-        return w_hi, lam_max
+    min_mask = c_norm <= 1e-12
+    n_min = int(np.sum(min_mask))
+    if n_min >= target_ess:
+        w_tie = np.where(min_mask, 1.0 / n_min, 0.0)
+        return w_tie, float(c_max * 1e-12)
+    if target_ess >= n - 1e-9:
+        return np.full(n, 1.0 / n, dtype=float), float(c_max * 1e12)
 
-    lo, hi = lam_min, lam_max
-    w_best, lam_best = w_hi, lam_max
-    for _ in range(20):
-        mid = 0.5 * (lo + hi)
+    lo = 1e-4
+    w_lo, ess_lo = weights_and_ess(lo)
+    while ess_lo > target_ess and lo > 1e-12:
+        lo *= 0.1
+        w_lo, ess_lo = weights_and_ess(lo)
+    if ess_lo >= target_ess:
+        return w_lo, float(c_max * lo)
+
+    hi = 1.0
+    w_hi, ess_hi = weights_and_ess(hi)
+    while ess_hi < target_ess and hi < 1e12:
+        hi *= 2.0
+        w_hi, ess_hi = weights_and_ess(hi)
+    if ess_hi <= target_ess:
+        return w_hi, float(c_max * hi)
+
+    w_best, tau_best = w_hi, hi
+    for _ in range(48):
+        mid = float(np.sqrt(lo * hi))
         w_m, ess_m = weights_and_ess(mid)
         if ess_m < target_ess:
             lo = mid
         else:
             hi = mid
-            w_best, lam_best = w_m, mid
-    return w_best, lam_best
+            w_best, tau_best = w_m, mid
+    return w_best, float(c_max * tau_best)
 
 
 def _correlated_noise(rng: np.random.Generator, n: int, h: int, std_v: float, std_w: float, rho: float) -> np.ndarray:

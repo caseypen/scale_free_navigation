@@ -817,6 +817,160 @@ def test_online_plant_id_800x_scale_invariant():
     np.testing.assert_allclose(o_mi.accel_scale, o_ma.accel_scale, rtol=1e-12, atol=1e-12)
 
 
+# =========================================================================
+# P0-2 Certificate Time-Domain Fix & Theorem 5.1 Cost-Affine Invariance
+# =========================================================================
+
+def test_p02_tier1_moving_counterexample_rejected_both_backends():
+    """P0-2 regression: moving-obstacle variable-stop-time counterexample MUST be rejected
+    in both Python reference and C++17 compiled backends, and in both full & projected_cbf modes."""
+    from scale_free_nav.study.vor_network import UnifiedScaleFreeController
+
+    drive = DimensionlessDrive(
+        turn=1.0, acceleration=1.5, braking=1.5, angular_acceleration=3.0,
+        linear_lag=0.2, angular_lag=0.1,
+    )
+    body = PolygonFootprint([(-0.5, -0.25), (0.5, -0.25), (0.5, 0.25), (-0.5, 0.25)])
+    nav = Observation(
+        points=[[2.8, 0.0]], velocity=[0.25, 0.0], goal=[4.0, 0.0],
+        obstacle_velocity=[[-1.35, 0.0]], safety_clearance=0.025,
+    )
+    action = np.array([0.08, 0.0])
+
+    class ConstantProposal:
+        vor_head = None
+
+        def propose_chunk(self, *args, **kwargs):
+            return np.tile(action, (8, 1)), None
+
+    backends = ("reference", "compiled") if shutil.which(os.environ.get("CXX", "c++")) else ("reference",)
+    for backend in backends:
+        native.configure(backend)
+        try:
+            for mode in ("full", "projected_cbf"):
+                cfg = dict(
+                    steps_per_phase=12, terminal_hold=0.5,
+                    min_linear_command=0.0, backup_model=mode,
+                )
+                fld = viability_field(drive, body, nav, **cfg)
+                raw = dict(backup_raw=fld.backup_clearance, backup_zero_raw=fld.backup_zero_clearance)
+
+                # Must NOT pass via Tier-1, and Tier-2 must reject the colliding [0.08, 0.0] action!
+                ok_t1, why_t1 = accepts_certified(
+                    fld.channels, action, nav, drive, body, tier2=False, **raw, **cfg
+                )
+                assert not ok_t1 and why_t1 == "reject_tier1"
+
+                ok_t2, why_t2 = accepts_certified(
+                    fld.channels, action, nav, drive, body, tier2=True, **raw, **cfg
+                )
+                assert not ok_t2 and why_t2 == "reject_tier2"
+
+                ctrl = UnifiedScaleFreeController(
+                    ConstantProposal(), gate_mode="tier1_tier2",
+                    field_kwargs={"backup_model": mode},
+                    use_s15_projection=True, s15_verify_mode="full", use_occlusion_guard=True,
+                )
+                u_out, planned = ctrl.act(
+                    dict(field=fld.channels, aux=None, grid_obs_matched=True, **raw),
+                    drive, body, nav,
+                    aspect=0.5, min_linear_command=0.0, prev_u=np.zeros(2), dt_star=0.15,
+                )
+                assert ctrl.last_trace is not None
+                assert not ctrl.last_trace["s1_cert_ok"]
+                assert ctrl.last_trace["final_source"] != "s1"
+                assert planned or ctrl.s15_attempts > 0
+                assert not np.allclose(u_out, action, atol=1e-4) or ctrl.last_trace["final_cert_ok"]
+        finally:
+            native.disable()
+
+
+def test_p02_dense_scan_mismatch_and_conformal_rate_and_asymmetric_stop():
+    """Verify: (1) grid_obs_matched=False catches obstacles absent from coarse field;
+    (2) conformal_rate_upper_bound dominates finite-difference derivative of _conformal_radius;
+    (3) asymmetric reverse braking is bounded by lipschitz_constants & accepts_certified."""
+    from scale_free_nav.representation import (
+        _conformal_radius,
+        conformal_rate_upper_bound,
+        static_residual_stop_margin,
+    )
+    from scale_free_nav.study.field_policy import verify_candidate_tier2
+
+    fp = PolygonFootprint(box(-0.5, -0.25, 0.5, 0.25))
+    # Asymmetric drive: reverse braking (acceleration=0.6) slower than forward braking (braking=2.2)
+    drive = DimensionlessDrive(1.5, 0.6, 2.2, 3.0, 0.15, 0.10)
+    t_fwd = float(drive.stop_time(np.array([1.0, 1.0]), 0.01))
+    t_rev = float(drive.stop_time(np.array([-1.0, 1.0]), 0.01))
+    assert t_rev > t_fwd + 0.5
+    _, lw_default, _ = lipschitz_constants(drive, fp, horizon=0.8, terminal_hold=0.5)
+    _, lw_rev, _ = lipschitz_constants(drive, fp, horizon=0.8, stop_time_est=t_rev, terminal_hold=0.5)
+    np.testing.assert_allclose(lw_default, lw_rev, rtol=1e-12)
+    assert static_residual_stop_margin(drive, fp, 0.01) > 0.0
+
+    # Coarse field sees empty space; dense scan has a narrow pillar dead ahead at x = 0.95 L!
+    obs_coarse = Observation([[6.0, 0.0]], [0.5, 0.0], [5.0, 0.0], [[0.0, 0.0]], 0.025)
+    obs_dense = Observation([[0.95, 0.0], [6.0, 0.0]], [0.5, 0.0], [5.0, 0.0], [[0.0, 0.0], [0.0, 0.0]], 0.025)
+    fld_coarse = viability_field(drive, fp, obs_coarse, grid_size=11, steps_per_phase=12, terminal_hold=0.5)
+    ok_mismatch, why_mismatch = accepts_certified(
+        fld_coarse.channels, np.array([0.8, 0.0]), obs_dense, drive, fp,
+        backup_raw=fld_coarse.backup_clearance, grid_obs_matched=False, tier2=True,
+    )
+    assert not ok_mismatch and why_mismatch == "reject_tier2"
+
+    # Conformal derivative upper bound vs numerical derivative across uncapped & capped regimes
+    ts = np.linspace(0.0, 2.0, 4001)
+    for kw in (
+        dict(dyn_conformal_q=1.977, obs_packet_age=0.0, dt_ref_star=0.15, dyn_conformal_t_cap=None, dyn_conformal_cap=None),
+        dict(dyn_conformal_q=1.977, obs_packet_age=0.1, dt_ref_star=0.15, dyn_conformal_t_cap=0.50, dyn_conformal_cap=0.28),
+        dict(dyn_conformal_q=1.977, obs_packet_age=0.6, dt_ref_star=0.15, dyn_conformal_t_cap=0.50, dyn_conformal_cap=0.28),
+    ):
+        r = _conformal_radius(ts, **kw)
+        num_max_slope = float(np.max(np.diff(r) / np.diff(ts)))
+        ana_bound = conformal_rate_upper_bound(2.0, **kw)
+        assert ana_bound + 1e-6 >= num_max_slope
+
+    # verify_candidate_tier2 rejects kinematically infeasible commands
+    ok_kin, _, _ = verify_candidate_tier2(
+        np.array([-0.5, 0.0]), obs_coarse, drive, fp, min_linear_command=0.0
+    )
+    assert not ok_kin
+
+
+def test_theorem_5_1_exact_cost_affine_invariance():
+    """Verify Theorem 5.1: _solve_rc_propess_weights is strictly invariant (up to float64 rounding)
+    under arbitrary positive affine cost transforms J' = a*J + b across 12 orders of magnitude."""
+    from scale_free_nav.scale_free_mppi import _solve_rc_propess_weights
+
+    cfg = ScaleFreeMPPIConfig()
+    base_costs = np.arange(10.0)
+    w_ref, lam_ref = _solve_rc_propess_weights(base_costs, cfg.ess_ratio, cfg.lambda_min, cfg.lambda_max)
+    target_ess = cfg.ess_ratio * len(base_costs)
+    ess_ref = 1.0 / float(np.sum(w_ref * w_ref))
+    np.testing.assert_allclose(ess_ref, target_ess, rtol=1e-9, atol=1e-9)
+
+    # Pure positive scaling across 12 orders of magnitude: < 1e-12 invariance
+    for a in (1e-6, 1e-3, 1.0, 1e3, 1e6):
+        w, lam = _solve_rc_propess_weights(a * base_costs, cfg.ess_ratio, cfg.lambda_min, cfg.lambda_max)
+        ess = 1.0 / float(np.sum(w * w))
+        np.testing.assert_allclose(w, w_ref, rtol=1e-12, atol=1e-12)
+        np.testing.assert_allclose(lam, a * lam_ref, rtol=1e-11, atol=1e-15)
+        np.testing.assert_allclose(ess, target_ess, rtol=1e-11, atol=1e-11)
+
+    # Combined positive affine transform J' = a*J + b (well-conditioned in float64)
+    for a, b in ((1e-3, -5.0), (1.0, -500.0), (1.0, 1e4), (1e3, 1e5), (1e6, -1e6)):
+        w, lam = _solve_rc_propess_weights(a * base_costs + b, cfg.ess_ratio, cfg.lambda_min, cfg.lambda_max)
+        ess = 1.0 / float(np.sum(w * w))
+        np.testing.assert_allclose(w, w_ref, rtol=1e-9, atol=1e-10)
+        np.testing.assert_allclose(lam, a * lam_ref, rtol=1e-9, atol=1e-12)
+        np.testing.assert_allclose(ess, target_ess, rtol=1e-9, atol=1e-9)
+
+    # Tied minima where n_min >= target_ess: returns uniform over tied minima
+    tied = np.array([3.0, 3.0, 3.0, 10.0, 20.0])
+    w_tie, _ = _solve_rc_propess_weights(tied, 0.4, cfg.lambda_min, cfg.lambda_max)
+    np.testing.assert_allclose(w_tie, [1/3, 1/3, 1/3, 0.0, 0.0], atol=1e-12)
+
+
+
 
 
 

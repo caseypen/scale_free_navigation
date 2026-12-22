@@ -30,7 +30,14 @@ from ..flow_policy import DCSVFFlowPolicy
 from ..geometry import PolygonFootprint
 from ..representation import Observation
 from ..scale_free_mppi import ScaleFreeModalMPPI, ScaleFreeMPPIConfig
-from .field_policy import _cert_kwargs, accepts, accepts_certified, field_action, makes_progress
+from .field_policy import (
+    _cert_kwargs,
+    accepts,
+    accepts_certified,
+    field_action,
+    makes_progress,
+    verify_candidate_tier2,
+)
 from .guidance import LocalGeodesicGuidance
 
 
@@ -432,6 +439,9 @@ class UnifiedScaleFreeController:
         self.s15_rej_prog = 0
         self.s15_rej_ode = 0
         self.occ_triggers = 0
+        self._last_occ_modified = False
+        self.s2_recovery_steps = 0
+        self.last_trace: dict | None = None
         self.guidance.reset()
         self.tracker.reset()
 
@@ -478,6 +488,14 @@ class UnifiedScaleFreeController:
             )
             u_s1 = chunk[0]
 
+        u_s1_raw = np.asarray(u_s1, dtype=float).copy()
+        cert_kw = _cert_kwargs(self.field_kwargs)
+        cert_kw.setdefault("obs_packet_age", obs_age_star)
+        tier2_kw = {
+            k: v for k, v in cert_kw.items()
+            if k not in ("clearance_scale", "use_exact_offset", "stall_check")
+        }
+
         # 3. Update temporal memory z_t (lightweight 64-unit GRU / MLP, < 0.05 ms)
         z_t = None
         if self.policy is not None and self.policy.vor_head is not None and cond_t is not None:
@@ -487,14 +505,14 @@ class UnifiedScaleFreeController:
 
         # 4. Physics Layer 1: Coarse field braking screen + anti-creep / progress-viability check
         #    (ALWAYS retains hard safety & progress veto authority).
+        s1_cert_reason = "force_s2"
         if force_s2:
             physics_ok = False
         elif self.gate_mode == "magic":
             physics_ok = accepts(channels, u_s1, nav_dense, margin=self.margin)
+            s1_cert_reason = "magic_pass" if physics_ok else "magic_reject"
         else:
-            cert_kw = _cert_kwargs(self.field_kwargs)
-            cert_kw.setdefault("obs_packet_age", obs_age_star)
-            physics_ok, _ = accepts_certified(
+            physics_ok, s1_cert_reason = accepts_certified(
                 channels,
                 u_s1,
                 nav_dense,
@@ -502,10 +520,12 @@ class UnifiedScaleFreeController:
                 fp,
                 backup_raw=obs_dict.get("backup_raw"),
                 backup_zero_raw=obs_dict.get("backup_zero_raw"),
+                grid_obs_matched=bool(obs_dict.get("grid_obs_matched", False)),
                 min_linear_command=min_linear_command,
                 tier2=(self.gate_mode == "tier1_tier2"),
                 **cert_kw,
             )
+        s1_cert_ok = bool(physics_ok)
         if physics_ok:
             gdist_now = float(np.hypot(nav_dense.goal[0], nav_dense.goal[1]))
             if gdist_now > 0.15 and max(abs(float(u_s1[0])), abs(float(nav_dense.velocity[0]))) < 0.14:
@@ -633,8 +653,11 @@ class UnifiedScaleFreeController:
                             physics_ok = False
 
         # 5.5 System-1.5: Fast closed-form dimensionless CBF projection + Iron Rule #2 ODE check
+        u_s15_cand = None
+        s15_used = False
+        s15_cert_ok = False
         if (not physics_ok) and (not force_s2) and (not ttc_bypass_s15) and self.use_s15_projection:
-            from ..representation import backup_clearance_single, lipschitz_constants, project_command_cbf
+            from ..representation import project_command_cbf
 
             self.s15_attempts += 1
             stalled_far = (
@@ -679,6 +702,7 @@ class UnifiedScaleFreeController:
                 if not modified:
                     self.s15_rej_nomod += 1
                 else:
+                    u_s15_cand = np.asarray(u_proj, dtype=float).copy()
                     gdist_now = float(np.hypot(nav_dense.goal[0], nav_dense.goal[1]))
                     anti_creep = not (
                         gdist_now > 0.45
@@ -706,25 +730,14 @@ class UnifiedScaleFreeController:
                             )
                             ode_ok = (not interv) and (mb_clr > 0.025)
                         elif self.s15_verify_mode == "tier2_brake":
-                            b_u, max_dt_sub, _ = backup_clearance_single(
+                            t2_ok, _, _ = verify_candidate_tier2(
+                                u_proj,
+                                nav_dense,
                                 drive,
                                 fp,
-                                nav_dense,
-                                u_proj,
-                                steps_per_phase=12,
-                                terminal_hold=0.5,
-                                obs_packet_age=obs_age_star,
-                                **proj_kw,
+                                min_linear_command=min_linear_command,
+                                **tier2_kw,
                             )
-                            max_obs_v = (
-                                float(np.max(np.linalg.norm(nav_dense.obstacle_velocity, axis=-1)))
-                                if len(nav_dense.points) > 0
-                                else 0.0
-                            )
-                            _, _, l_t = lipschitz_constants(
-                                drive, fp, max_obs_speed=max_obs_v
-                            )
-                            t2_ok = b_u > 0.5 * l_t * max_dt_sub
                             if t2_ok:
                                 _, interv, mb_clr = self.mppi.certify_action_with_brake(
                                     drive,
@@ -736,28 +749,41 @@ class UnifiedScaleFreeController:
                                 )
                                 ode_ok = (not interv) and (mb_clr > 0.02)
                         elif self.s15_verify_mode == "full":
-                            safe_seq, min_clr = self.mppi.certify_sequence(
-                                drive,
-                                fp,
-                                nav_dense,
-                                u_proj,
-                                prev_u=prev_u,
-                                min_linear_command=min_linear_command,
-                                dt_sim_star=dt_star,
-                            )
-                            if safe_seq and min_clr > 0.03:
-                                _, interv, mb_clr = self.mppi.certify_action_with_brake(
+                            t2_ok = True
+                            if self.gate_mode != "magic":
+                                t2_ok, _, _ = verify_candidate_tier2(
+                                    u_proj,
+                                    nav_dense,
+                                    drive,
+                                    fp,
+                                    min_linear_command=min_linear_command,
+                                    **tier2_kw,
+                                )
+                            if t2_ok:
+                                safe_seq, min_clr = self.mppi.certify_sequence(
                                     drive,
                                     fp,
                                     nav_dense,
                                     u_proj,
-                                    dt_sim_star=dt_star,
+                                    prev_u=prev_u,
                                     min_linear_command=min_linear_command,
+                                    dt_sim_star=dt_star,
                                 )
-                                ode_ok = (not interv) and (mb_clr > 0.03)
+                                if safe_seq and min_clr > 0.03:
+                                    _, interv, mb_clr = self.mppi.certify_action_with_brake(
+                                        drive,
+                                        fp,
+                                        nav_dense,
+                                        u_proj,
+                                        dt_sim_star=dt_star,
+                                        min_linear_command=min_linear_command,
+                                    )
+                                    ode_ok = (not interv) and (mb_clr > 0.03)
                         if ode_ok:
                             u_s1 = u_proj
                             physics_ok = True
+                            s15_used = True
+                            s15_cert_ok = True
                             self.s15_saves += 1
                         else:
                             self.s15_rej_ode += 1
@@ -781,10 +807,38 @@ class UnifiedScaleFreeController:
                 vor_trigger = True
 
         if physics_ok and not vor_trigger:
+            occ_mod = False
+            u_pre_occ = np.asarray(u_s1, dtype=float).copy()
             if self.use_occlusion_guard:
                 u_s1 = self._apply_occlusion_guard(
-                    u_s1, drive, fp, nav_dense, dt_star=dt_star, min_linear_command=min_linear_command
+                    u_s1,
+                    drive,
+                    fp,
+                    nav_dense,
+                    dt_star=dt_star,
+                    min_linear_command=min_linear_command,
+                    tier2_kw=None if self.gate_mode == "magic" else tier2_kw,
                 )
+                occ_mod = bool(self._last_occ_modified)
+            src = ("s15_occ" if s15_used else "s1_occ") if occ_mod else ("s15" if s15_used else "s1")
+            self.last_trace = {
+                "u_s1_raw": u_s1_raw,
+                "s1_cert_ok": s1_cert_ok,
+                "s1_cert_reason": s1_cert_reason,
+                "u_s15": u_s15_cand,
+                "s15_used": s15_used,
+                "s15_cert_ok": s15_cert_ok,
+                "u_s2": None,
+                "s2_used": False,
+                "s2_clear": None,
+                "s2_recovery": False,
+                "u_pre_occ": u_pre_occ,
+                "occ_modified": occ_mod,
+                "u_final": np.asarray(u_s1, dtype=float).copy(),
+                "final_cert_ok": True,
+                "final_cert_reason": "tier2" if (s15_used or occ_mod) else s1_cert_reason,
+                "final_source": src,
+            }
             next_st = drive.step(np.r_[0.0, 0.0, 0.0, nav_dense.velocity], u_s1, dt_star)
             self.tracker.record_execution(False, next_st[3:])
             self.prev_seq = None if chunk is None else np.vstack([chunk[1:], chunk[-1:]])
@@ -836,7 +890,7 @@ class UnifiedScaleFreeController:
             extra = chunk[0:1]
         else:
             extra = cands
-        u, _, _ = self.mppi.certify_action_with_brake(
+        u, _, mb_clr = self.mppi.certify_action_with_brake(
             drive,
             fp,
             nav_dense,
@@ -845,10 +899,57 @@ class UnifiedScaleFreeController:
             min_linear_command=min_linear_command,
             extra_candidates=extra,
         )
+        u_s2 = np.asarray(u, dtype=float).copy()
+        occ_mod = False
         if self.use_occlusion_guard:
             u = self._apply_occlusion_guard(
-                u, drive, fp, nav_dense, dt_star=dt_star, min_linear_command=min_linear_command
+                u,
+                drive,
+                fp,
+                nav_dense,
+                dt_star=dt_star,
+                min_linear_command=min_linear_command,
+                tier2_kw=None if self.gate_mode == "magic" else tier2_kw,
             )
+            occ_mod = bool(self._last_occ_modified)
+        s2_clear = bool(plan.get("clear", False))
+        s2_recovery = (not s2_clear) or (float(mb_clr) <= 0.0)
+        if self.gate_mode != "magic":
+            final_t2_ok, _, _ = verify_candidate_tier2(
+                u,
+                nav_dense,
+                drive,
+                fp,
+                min_linear_command=min_linear_command,
+                **tier2_kw,
+            )
+            final_cert_ok = bool(final_t2_ok)
+            final_cert_reason = "tier2" if final_t2_ok else "s2_recovery_uncertified"
+            if not final_t2_ok:
+                s2_recovery = True
+        else:
+            final_cert_ok = not s2_recovery
+            final_cert_reason = "s2_brake" if final_cert_ok else "s2_recovery"
+        if s2_recovery:
+            self.s2_recovery_steps += 1
+        self.last_trace = {
+            "u_s1_raw": u_s1_raw,
+            "s1_cert_ok": s1_cert_ok,
+            "s1_cert_reason": s1_cert_reason,
+            "u_s15": u_s15_cand,
+            "s15_used": False,
+            "s15_cert_ok": False,
+            "u_s2": u_s2,
+            "s2_used": True,
+            "s2_clear": s2_clear,
+            "s2_recovery": s2_recovery,
+            "u_pre_occ": u_s2,
+            "occ_modified": occ_mod,
+            "u_final": np.asarray(u, dtype=float).copy(),
+            "final_cert_ok": final_cert_ok,
+            "final_cert_reason": final_cert_reason,
+            "final_source": "s2_recovery" if s2_recovery else ("s2_occ" if occ_mod else "s2_certified"),
+        }
         next_st = drive.step(np.r_[0.0, 0.0, 0.0, nav_dense.velocity], u, dt_star)
         self.tracker.record_execution(True, next_st[3:])
         return u, True
@@ -862,10 +963,12 @@ class UnifiedScaleFreeController:
         *,
         dt_star: float,
         min_linear_command: float,
+        tier2_kw: dict | None = None,
     ) -> np.ndarray:
         """Apply dimensionless blind-corner HOCBF peeking guard while keeping visible safety strictly top-priority."""
         from ..occlusion import apply_occlusion_peeking_guard, detect_occlusion_frontiers
 
+        self._last_occ_modified = False
         occ = detect_occlusion_frontiers(
             drive,
             fp,
@@ -881,6 +984,17 @@ class UnifiedScaleFreeController:
         if not modified:
             return u
         # Iron Rule #2: visible collision avoidance strictly overrides blind-corner caution!
+        if tier2_kw is not None:
+            t2_ok, _, _ = verify_candidate_tier2(
+                u_occ,
+                nav_dense,
+                drive,
+                fp,
+                min_linear_command=min_linear_command,
+                **tier2_kw,
+            )
+            if not t2_ok:
+                return u
         _, interv, mb_clr = self.mppi.certify_action_with_brake(
             drive,
             fp,
@@ -891,5 +1005,6 @@ class UnifiedScaleFreeController:
         )
         if (not interv) and mb_clr > 0.02:
             self.occ_triggers += 1
+            self._last_occ_modified = True
             return u_occ
         return u

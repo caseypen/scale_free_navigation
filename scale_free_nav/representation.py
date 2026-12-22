@@ -1198,6 +1198,50 @@ def viability_field(
     )
 
 
+def static_residual_stop_margin(
+    drive: DimensionlessDrive,
+    footprint: PolygonFootprint,
+    stop_tolerance: float = 0.01,
+) -> float:
+    """Upper bound on residual robot motion after speed reaches `stop_tolerance` under u=0."""
+    tol = max(0.0, float(stop_tolerance))
+    kappa_v = max(float(drive.linear_lag), 1.0 / min(float(drive.braking), float(drive.acceleration)))
+    kappa_w = max(float(drive.angular_lag), 1.0 / float(drive.angular_acceleration))
+    return float(tol * (kappa_v + float(footprint.circumradius) * float(drive.turn) * kappa_w))
+
+
+def conformal_rate_upper_bound(
+    t_max: float,
+    *,
+    dyn_conformal_q: float = 0.0,
+    obs_packet_age: float = 0.0,
+    dt_ref_star: float = 0.15,
+    dyn_conformal_t_cap: float | None = None,
+    dyn_conformal_cap: float | None = None,
+) -> float:
+    """Exact upper bound on d/dt* r_conf(t*; a*) over t* in [0, t_max]."""
+    q = float(dyn_conformal_q)
+    if q <= 0.0:
+        return 0.0
+    a = float(obs_packet_age)
+    dt_ref = float(dt_ref_star)
+    t_eff_max = max(0.0, float(t_max)) + a
+    if dyn_conformal_t_cap is not None:
+        t_cap = float(dyn_conformal_t_cap)
+        if a >= t_cap:
+            return 0.0
+        t_eff_max = min(t_eff_max, t_cap)
+    if dyn_conformal_cap is not None:
+        r_cap = float(dyn_conformal_cap)
+        if r_cap <= 0.0:
+            return 0.0
+        t_sat = 0.5 * (-dt_ref + float(np.sqrt(dt_ref * dt_ref + 8.0 * r_cap / q)))
+        if a >= t_sat:
+            return 0.0
+        t_eff_max = min(t_eff_max, t_sat)
+    return float(q * (t_eff_max + 0.5 * dt_ref))
+
+
 def lipschitz_constants(
     drive: DimensionlessDrive,
     footprint: PolygonFootprint,
@@ -1214,7 +1258,10 @@ def lipschitz_constants(
     eta_v, eta_w = float(vel_gain[0]), float(vel_gain[1])
     t_h = float(horizon)
     t_stop = (
-        float(drive.stop_time(np.array([1.0, 1.0]), stop_tolerance))
+        max(
+            float(drive.stop_time(np.array([1.0, 1.0]), stop_tolerance)),
+            float(drive.stop_time(np.array([-1.0, 1.0]), stop_tolerance)),
+        )
         if stop_time_est is None
         else float(stop_time_est)
     )

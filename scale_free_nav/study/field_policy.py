@@ -85,23 +85,37 @@ def _cert_kwargs(field_kwargs: dict) -> dict:
     return {k: v for k, v in field_kwargs.items() if k in _CERT_KEYS}
 
 
-def accepts_certified(
-    channels,
+def _is_kinematically_feasible(
+    action: np.ndarray,
+    *,
+    min_linear_command: float = -1.0,
+    wheel_coupled: bool = False,
+    ackermann_kappa: float | None = None,
+    tol: float = 1e-9,
+) -> bool:
+    v, w = float(action[0]), float(action[1])
+    if not (np.isfinite(v) and np.isfinite(w)):
+        return False
+    if v < float(min_linear_command) - tol or v > 1.0 + tol or abs(w) > 1.0 + tol:
+        return False
+    if wheel_coupled and (abs(v) + abs(w) > 1.0 + tol):
+        return False
+    if ackermann_kappa is not None and (abs(w) > float(ackermann_kappa) * abs(v) + tol):
+        return False
+    return True
+
+
+def verify_candidate_tier2(
     action,
     nav,
     drive,
     footprint,
     *,
-    backup_raw=None,
-    backup_zero_raw=None,
     backup_model: str = "full",
-    clearance_scale: float = 0.15,
     horizon: float = 0.8,
     steps_per_phase: int = 12,
     stop_tolerance: float = 0.01,
     terminal_hold: float = 0.5,
-    tier2: bool = True,
-    use_exact_offset: bool = True,
     max_drift: float = 0.0,
     vel_gain: tuple[float, float] = (1.0, 1.0),
     min_linear_command: float = -1.0,
@@ -114,91 +128,42 @@ def accepts_certified(
     dt_ref_star: float = 0.15,
     dyn_conformal_t_cap: float | None = None,
     dyn_conformal_cap: float | None = None,
-    stall_check: bool = True,
     proj_cbf_rate: float | str = "hocbf",
     proj_dt_bak: float = 0.125,
     proj_steps: int = 6,
     proj_hocbf_scale: float = 0.80,
     proj_cbf_margin: float = 0.05,
     proj_weights: tuple[float, float] = (1.0, 0.25),
-) -> tuple[bool, str]:
-    """Two-tier closed-form Lipschitz continuous-time safety certificate (Theorem 3.4).
+) -> tuple[bool, float, float]:
+    """Direct single-command continuous-time Tier-2 verification (Eq. 3.10).
 
-    Tier-1 (zero rollout): accepts if nearest grid cell c* clears the Lipschitz cell
-    plus inter-sample bound.
-    Tier-2 (narrow-gap single rollout): if Tier-1 is inconclusive, runs 1 exact backup
-    rollout for the candidate continuous action u and accepts iff B_hat(u) > 0.5 * L_t * dt_sub.
+    Evaluates the candidate's full backup trajectory on `nav` and accounts for both
+    geometric inter-sample clearance Lipschitz constant L_t and the exact time-rate
+    upper bound of any active dynamic conformal inflation tube.
+    Returns (passed, backup_clearance, required_eps).
     """
-    from ..representation import backup_clearance_single, lipschitz_constants
+    from ..representation import (
+        _dynamic_point_mask,
+        backup_clearance_single,
+        conformal_rate_upper_bound,
+        lipschitz_constants,
+    )
 
-    if (
-        stall_check
-        and np.linalg.norm(nav.goal) > 0.65
-        and max(abs(float(action[0])), abs(float(nav.velocity[0]))) < 0.16
+    u = np.asarray(action, dtype=float)
+    if not _is_kinematically_feasible(
+        u,
+        min_linear_command=min_linear_command,
+        wheel_coupled=wheel_coupled,
+        ackermann_kappa=ackermann_kappa,
     ):
-        return False, "stall"
+        return False, float("-inf"), float("inf")
+    u_clipped = np.clip(u, -1.0, 1.0)
 
-    backup_grid = channels[2]
-    n = len(backup_grid)
-    axis = np.linspace(-1.0, 1.0, n)
-    u = np.clip(np.asarray(action, dtype=float), -1.0, 1.0)
-    idx = np.clip(np.rint((u + 1.0) * 0.5 * (n - 1)).astype(int), 0, n - 1)
-    c_star = np.array([axis[idx[0]], axis[idx[1]]], dtype=float)
-    if backup_raw is not None:
-        b_c = float(backup_raw[idx[0], idx[1]])
-    else:
-        val = float(backup_grid[idx[0], idx[1]])
-        # Clamp strictly below 1.0 to remain conservative under float32 tanh saturation.
-        val_clamped = float(np.clip(val, -1.0 + 1e-6, 1.0 - 1e-6))
-        b_c = float(clearance_scale * np.arctanh(val_clamped))
-
-    max_obs_speed = (
-        float(np.max(np.linalg.norm(nav.obstacle_velocity, axis=-1)))
-        if len(nav.points) > 0
-        else 0.0
-    )
-    stop_t_max = float(drive.stop_time(np.array([1.0, 1.0]), stop_tolerance))
-    l_v, l_w, l_t = lipschitz_constants(
-        drive,
-        footprint,
-        horizon=horizon,
-        stop_time_est=stop_t_max,
-        terminal_hold=terminal_hold,
-        stop_tolerance=stop_tolerance,
-        max_obs_speed=max_obs_speed,
-        max_drift=max_drift,
-        vel_gain=vel_gain,
-    )
-    dt_sub_grid = max(float(horizon), stop_t_max, float(terminal_hold)) / int(steps_per_phase)
-    tier2_eps_grid = 0.5 * l_t * dt_sub_grid
-    if use_exact_offset:
-        du = np.abs(u - c_star)
-        lip_offset = float(du[0] * l_v + du[1] * l_w)
-    else:
-        h_g = 2.0 / (n - 1)
-        lip_offset = 0.5 * h_g * (l_v + l_w)
-    tier1_eps = lip_offset + tier2_eps_grid
-    # For projected_cbf, keep Tier-1 Lipschitz bound strictly on passive zero-brake B_zero;
-    # rescued collaborative cells are verified via exact single-command Tier-2 rollout.
-    b_c_tier1 = (
-        float(backup_zero_raw[idx[0], idx[1]])
-        if (backup_model == "projected_cbf" and backup_zero_raw is not None)
-        else b_c
-    )
-
-    if b_c_tier1 > tier1_eps:
-        return True, "tier1"
-    if not tier2:
-        return False, "reject_tier1"
-    # Necessary condition by Lipschitz continuity for u to possibly pass Tier-2 (open-loop models).
-    if backup_model != "projected_cbf" and (b_c + lip_offset <= 0.0):
-        return False, "reject_tier2_pruned"
-
-    b_u, max_dt_sub, _ = backup_clearance_single(
+    b_u, max_dt_sub, stop_t = backup_clearance_single(
         drive,
         footprint,
         nav,
-        u,
+        u_clipped,
         horizon=horizon,
         steps_per_phase=steps_per_phase,
         stop_tolerance=stop_tolerance,
@@ -222,8 +187,201 @@ def accepts_certified(
         proj_cbf_margin=proj_cbf_margin,
         proj_weights=proj_weights,
     )
-    tier2_eps_exact = 0.5 * l_t * max_dt_sub
-    if b_u > tier2_eps_exact:
+    max_obs_speed = (
+        float(np.max(np.linalg.norm(nav.obstacle_velocity, axis=-1)))
+        if len(nav.points) > 0
+        else 0.0
+    )
+    _, _, l_t = lipschitz_constants(
+        drive,
+        footprint,
+        horizon=horizon,
+        stop_time_est=stop_t,
+        terminal_hold=terminal_hold,
+        stop_tolerance=stop_tolerance,
+        max_obs_speed=max_obs_speed,
+        max_drift=max_drift,
+        vel_gain=vel_gain,
+    )
+    r_conf_rate = 0.0
+    if float(dyn_conformal_q) > 0.0 and len(nav.points) > 0:
+        is_dyn = _dynamic_point_mask(nav, dyn_speed_thresh)
+        if bool(np.any(is_dyn)):
+            t_total = float(horizon) + float(stop_t) + float(terminal_hold)
+            r_conf_rate = conformal_rate_upper_bound(
+                t_total,
+                dyn_conformal_q=dyn_conformal_q,
+                obs_packet_age=obs_packet_age,
+                dt_ref_star=dt_ref_star,
+                dyn_conformal_t_cap=dyn_conformal_t_cap,
+                dyn_conformal_cap=dyn_conformal_cap,
+            )
+    tier2_eps_exact = 0.5 * (l_t + r_conf_rate) * max_dt_sub
+    return bool(b_u > tier2_eps_exact), float(b_u), float(tier2_eps_exact)
+
+
+def accepts_certified(
+    channels,
+    action,
+    nav,
+    drive,
+    footprint,
+    *,
+    backup_raw=None,
+    backup_zero_raw=None,
+    backup_model: str = "full",
+    clearance_scale: float = 0.15,
+    horizon: float = 0.8,
+    steps_per_phase: int = 12,
+    stop_tolerance: float = 0.01,
+    terminal_hold: float = 0.5,
+    tier2: bool = True,
+    use_exact_offset: bool = True,
+    grid_obs_matched: bool = True,
+    max_drift: float = 0.0,
+    vel_gain: tuple[float, float] = (1.0, 1.0),
+    min_linear_command: float = -1.0,
+    wheel_coupled: bool = False,
+    ackermann_kappa: float | None = None,
+    dyn_speed_thresh: float = 0.06,
+    dyn_const_buffer: float = 0.0,
+    dyn_conformal_q: float = 0.0,
+    obs_packet_age: float = 0.0,
+    dt_ref_star: float = 0.15,
+    dyn_conformal_t_cap: float | None = None,
+    dyn_conformal_cap: float | None = None,
+    stall_check: bool = True,
+    proj_cbf_rate: float | str = "hocbf",
+    proj_dt_bak: float = 0.125,
+    proj_steps: int = 6,
+    proj_hocbf_scale: float = 0.80,
+    proj_cbf_margin: float = 0.05,
+    proj_weights: tuple[float, float] = (1.0, 0.25),
+) -> tuple[bool, str]:
+    """Two-tier closed-form Lipschitz continuous-time safety certificate (Theorem 3.4).
+
+    Tier-1 (zero rollout): strictly restricted to static, drift-free, uninflated passive
+    zero-command backup on the exact same observation point set (`grid_obs_matched=True`),
+    covering both forward/reverse stop horizons and residual stop-tolerance motion.
+    Tier-2 (direct single-command rollout): required whenever Tier-1 is ineligible
+    (moving obstacles, conformal inflation, projected backup, packet age, or dense scan
+    mismatch) or inconclusive; certifies u directly on `nav` via Eq. (3.10).
+    """
+    from ..representation import lipschitz_constants, static_residual_stop_margin
+
+    if (
+        stall_check
+        and np.linalg.norm(nav.goal) > 0.65
+        and max(abs(float(action[0])), abs(float(nav.velocity[0]))) < 0.16
+    ):
+        return False, "stall"
+
+    u_raw = np.asarray(action, dtype=float)
+    if not _is_kinematically_feasible(
+        u_raw,
+        min_linear_command=min_linear_command,
+        wheel_coupled=wheel_coupled,
+        ackermann_kappa=ackermann_kappa,
+    ):
+        return False, "reject_kinematic"
+
+    max_obs_speed = (
+        float(np.max(np.linalg.norm(nav.obstacle_velocity, axis=-1)))
+        if len(nav.points) > 0
+        else 0.0
+    )
+    has_moving_obs = (max_obs_speed > 0.0) or (
+        nav.obstacle_accel is not None and bool(np.any(nav.obstacle_accel > 0.0))
+    )
+    tier1_eligible = (
+        bool(grid_obs_matched)
+        and (backup_model == "full")
+        and (not has_moving_obs)
+        and (float(max_drift) == 0.0)
+        and (float(dyn_conformal_q) == 0.0)
+        and (float(obs_packet_age) == 0.0)
+    )
+
+    if tier1_eligible:
+        backup_grid = channels[2]
+        n = len(backup_grid)
+        axis = np.linspace(-1.0, 1.0, n)
+        u = np.clip(u_raw, -1.0, 1.0)
+        idx = np.clip(np.rint((u + 1.0) * 0.5 * (n - 1)).astype(int), 0, n - 1)
+        c_star = np.array([axis[idx[0]], axis[idx[1]]], dtype=float)
+        if backup_raw is not None:
+            b_c = float(backup_raw[idx[0], idx[1]])
+        else:
+            val = float(backup_grid[idx[0], idx[1]])
+            # Clamp strictly below 1.0 to remain conservative under float32 tanh saturation.
+            val_clamped = float(np.clip(val, -1.0 + 1e-6, 1.0 - 1e-6))
+            b_c = float(clearance_scale * np.arctanh(val_clamped))
+
+        stop_t_max = max(
+            float(drive.stop_time(np.array([1.0, 1.0]), stop_tolerance)),
+            float(drive.stop_time(np.array([-1.0, 1.0]), stop_tolerance)),
+        )
+        l_v, l_w, l_t = lipschitz_constants(
+            drive,
+            footprint,
+            horizon=horizon,
+            stop_time_est=stop_t_max,
+            terminal_hold=terminal_hold,
+            stop_tolerance=stop_tolerance,
+            max_obs_speed=0.0,
+            max_drift=0.0,
+            vel_gain=vel_gain,
+        )
+        dt_sub_grid = max(float(horizon), stop_t_max, float(terminal_hold)) / int(steps_per_phase)
+        tier2_eps_grid = 0.5 * l_t * dt_sub_grid
+        eps_res = static_residual_stop_margin(drive, footprint, stop_tolerance)
+        if use_exact_offset:
+            du = np.abs(u - c_star)
+            lip_offset = float(du[0] * l_v + du[1] * l_w)
+        else:
+            h_g = 2.0 / (n - 1)
+            lip_offset = 0.5 * h_g * (l_v + l_w)
+        tier1_eps = lip_offset + tier2_eps_grid + eps_res
+        if b_c > tier1_eps:
+            return True, "tier1"
+        if not tier2:
+            return False, "reject_tier1"
+        # Necessary condition strictly valid only in the Tier-1-eligible static regime.
+        if b_c + lip_offset + eps_res <= 0.0:
+            return False, "reject_tier2_pruned"
+    elif not tier2:
+        return False, "reject_tier1"
+
+    passed, _, _ = verify_candidate_tier2(
+        u_raw,
+        nav,
+        drive,
+        footprint,
+        backup_model=backup_model,
+        horizon=horizon,
+        steps_per_phase=steps_per_phase,
+        stop_tolerance=stop_tolerance,
+        terminal_hold=terminal_hold,
+        max_drift=max_drift,
+        vel_gain=vel_gain,
+        min_linear_command=min_linear_command,
+        wheel_coupled=wheel_coupled,
+        ackermann_kappa=ackermann_kappa,
+        dyn_speed_thresh=dyn_speed_thresh,
+        dyn_const_buffer=dyn_const_buffer,
+        dyn_conformal_q=dyn_conformal_q,
+        obs_packet_age=obs_packet_age,
+        dt_ref_star=dt_ref_star,
+        dyn_conformal_t_cap=dyn_conformal_t_cap,
+        dyn_conformal_cap=dyn_conformal_cap,
+        proj_cbf_rate=proj_cbf_rate,
+        proj_dt_bak=proj_dt_bak,
+        proj_steps=proj_steps,
+        proj_hocbf_scale=proj_hocbf_scale,
+        proj_cbf_margin=proj_cbf_margin,
+        proj_weights=proj_weights,
+    )
+    if passed:
         return True, "tier2"
     return False, "reject_tier2"
 
@@ -343,6 +501,7 @@ class FieldGateController:
                 fp,
                 backup_raw=obs_dict.get("backup_raw"),
                 backup_zero_raw=obs_dict.get("backup_zero_raw"),
+                grid_obs_matched=bool(obs_dict.get("grid_obs_matched", False)),
                 min_linear_command=min_linear_command,
                 tier2=(self.gate_mode == "tier1_tier2"),
                 **_cert_kwargs(self.field_kwargs),
