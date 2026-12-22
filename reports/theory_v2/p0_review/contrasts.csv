@@ -1,0 +1,67 @@
+test,endpoint,first,second,rows_each,clusters,hashed_pairs,first_pct,second_pct,delta_pp,lower,upper,first_higher,second_higher
+Phase3 pure R11_D3-R-V1,arrival,R11_D3,R-V1,750,55,0,64.933,57.067,7.867,0.418,14.948,153,94
+Phase3 pure R15-R11_D3,arrival,R15,R11_D3,750,55,0,66.4,64.933,1.467,-4.419,7.609,96,85
+Phase3 pure D4_11-R11_D3,arrival,D4_11,R11_D3,750,55,0,63.733,64.933,-1.2,-6.461,4.18,97,106
+Phase3 pure S1_narrow_gap,arrival,R11_D3,R-V1,90,5,0,90.0,75.556,14.444,1.111,31.111,21,8
+Phase3 pure S2_high_turn,arrival,R11_D3,R-V1,90,15,0,90.0,80.0,10.0,0.0,22.222,13,4
+Phase3 pure S3_nonconvex_TF,arrival,R11_D3,R-V1,90,15,0,78.889,60.0,18.889,6.667,31.111,23,6
+Phase3 pure S4_mixed_narrow,arrival,R11_D3,R-V1,210,15,0,41.429,35.714,5.714,-8.108,20.0,46,34
+Phase3 pure S5_delay_cutin,arrival,R11_D3,R-V1,270,5,0,61.852,58.889,2.963,-14.444,14.815,50,42
+Phase3 dual R11_D3-R-V1,arrival,R11_D3,R-V1,750,55,0,86.933,82.667,4.267,-1.258,9.541,92,60
+Phase3 dual R15-R11_D3,arrival,R15,R11_D3,750,55,0,87.067,86.933,0.133,-3.922,4.012,53,52
+Phase3 dual D4_11-R11_D3,arrival,D4_11,R11_D3,750,55,0,83.733,86.933,-3.2,-6.631,0.413,50,74
+Phase3 dual S1_narrow_gap,arrival,R11_D3,R-V1,90,5,0,96.667,82.222,14.444,-1.111,33.333,16,3
+Phase3 dual S2_high_turn,arrival,R11_D3,R-V1,90,15,0,94.444,93.333,1.111,-5.556,7.778,6,5
+Phase3 dual S3_nonconvex_TF,arrival,R11_D3,R-V1,90,15,0,95.556,97.778,-2.222,-8.889,3.333,2,4
+Phase3 dual S4_mixed_narrow,arrival,R11_D3,R-V1,210,15,0,92.381,89.524,2.857,-1.802,7.407,18,12
+Phase3 dual S5_delay_cutin,arrival,R11_D3,R-V1,270,5,0,74.074,68.889,5.185,-8.148,17.407,50,36
+s15_ablation mixed,arrival,P1_hocbf_full,P0_base,296,24,0,89.527,88.851,0.676,-1.0,2.318,6,4
+s15_ablation mixed,swept_strict,P1_hocbf_full,P0_base,296,24,0,84.797,81.757,3.041,0.0,6.173,16,7
+s15_ablation mixed,s2_rate,P1_hocbf_full,P0_base,296,24,0,27.012,34.99,-7.978,-10.217,-6.041,27,202
+s15_ablation mixed,collision_flag,P1_hocbf_full,P0_base,296,24,0,8.784,8.446,0.338,-0.746,1.441,2,1
+s15_ablation irsim,swept_strict,P1_hocbf_full,P0_base,240,16,0,83.75,80.0,3.75,0.407,7.265,14,5
+s15_ablation magrobot,swept_strict,P1_hocbf_full,P0_base,56,8,0,89.286,89.286,0.0,-7.143,7.143,2,2
+s15_ablation turns_visible,swept_strict,P1_hocbf_full,P0_base,72,8,0,61.111,55.556,5.556,1.389,9.722,6,2
+s15_ablation turns_tracked,swept_strict,P1_hocbf_full,P0_base,72,8,0,88.889,87.5,1.389,-2.778,5.556,2,1
+s15_ablation narrow_cutin,swept_strict,P1_hocbf_full,P0_base,96,8,0,96.875,92.708,4.167,-2.083,10.417,6,2
+p2_ablation mixed,arrival,C1_s15_proj,C0_s15_zero,296,24,0,89.527,88.514,1.014,-0.578,3.125,8,5
+p2_ablation mixed,swept_strict,C1_s15_proj,C0_s15_zero,296,24,0,80.405,81.419,-1.014,-3.846,2.083,20,23
+p2_ablation mixed,s2_rate,C1_s15_proj,C0_s15_zero,296,24,0,30.39,30.854,-0.465,-2.249,1.092,125,140
+p2_ablation mixed,collision_flag,C1_s15_proj,C0_s15_zero,296,24,0,8.784,8.784,0.0,-1.056,0.94,3,3
+p2_ablation irsim,swept_strict,C1_s15_proj,C0_s15_zero,240,16,0,77.083,80.0,-2.917,-5.983,0.0,16,23
+p2_ablation magrobot,swept_strict,C1_s15_proj,C0_s15_zero,56,8,0,94.643,87.5,7.143,1.786,14.286,4,0
+p2_ablation turns_visible,swept_strict,C1_s15_proj,C0_s15_zero,72,8,0,48.611,59.722,-11.111,-20.833,-1.389,1,9
+p2_ablation turns_tracked,swept_strict,C1_s15_proj,C0_s15_zero,72,8,0,84.722,76.389,8.333,1.389,15.278,14,8
+p2_ablation narrow_cutin,swept_strict,C1_s15_proj,C0_s15_zero,96,8,0,92.708,97.917,-5.208,-9.375,-1.042,1,6
+P4 limo S2_P4_64x2,strict_arrival,S2_P4_64x2,S2_base_64x2,64,16,64,79.688,82.812,-3.125,-14.062,7.812,4,6
+P4 limo VFG_P1_P2_P4,strict_arrival,VFG_P1_P2_P4,VFG_base,64,16,64,82.812,78.125,4.688,-3.125,12.5,4,1
+P4 scout S2_P4_64x2,strict_arrival,S2_P4_64x2,S2_base_64x2,64,16,64,76.562,76.562,0.0,-4.688,4.688,1,1
+P4 scout VFG_P1_P2_P4,strict_arrival,VFG_P1_P2_P4,VFG_base,64,16,64,79.688,82.812,-3.125,-9.375,3.125,1,3
+Step4 vs Base_no_occ,swept_strict,Step4_occ_28,Base_no_occ,144,32,0,97.222,66.667,30.556,18.116,43.59,47,3
+Step4 vs Naive_slow_cap,swept_strict,Step4_occ_28,Naive_slow_cap,144,32,0,97.222,92.361,4.861,1.667,7.738,9,2
+P3 runtime mixed,swept_strict,V1_frozen_v2stack,V1_legacy,560,64,0,95.893,83.75,12.143,7.662,16.409,83,15
+P3 retrain s31 mixed,swept_strict,V2_p3_full_s31,V1_frozen_v2stack,560,64,0,93.036,95.893,-2.857,-4.732,-0.575,13,29
+P3 retrain s47 mixed,swept_strict,V2_p3_full_s47,V1_frozen_v2stack,560,64,0,93.214,95.893,-2.679,-5.564,0.0,14,29
+P3 retrain s83 mixed,swept_strict,V2_p3_full_s83,V1_frozen_v2stack,560,64,0,93.036,95.893,-2.857,-5.017,-0.398,11,27
+P3 runtime IR only,swept_strict,V1_frozen_v2stack,V1_legacy,504,56,0,96.23,82.54,13.69,9.067,18.182,82,13
+P3 retrain s31 IR only,swept_strict,V2_p3_full_s31,V1_frozen_v2stack,504,56,0,92.857,96.23,-3.373,-5.311,-0.975,12,29
+P3 retrain s47 IR only,swept_strict,V2_p3_full_s47,V1_frozen_v2stack,504,56,0,93.849,96.23,-2.381,-5.475,0.439,13,25
+P3 retrain s83 IR only,swept_strict,V2_p3_full_s83,V1_frozen_v2stack,504,56,0,92.857,96.23,-3.373,-5.625,-0.719,10,27
+P3 runtime Mag only,swept_strict,V1_frozen_v2stack,V1_legacy,56,8,0,92.857,94.643,-1.786,-7.143,3.571,1,2
+P3 retrain s31 Mag only,swept_strict,V2_p3_full_s31,V1_frozen_v2stack,56,8,0,94.643,92.857,1.786,0.0,5.357,1,0
+P3 retrain s47 Mag only,swept_strict,V2_p3_full_s47,V1_frozen_v2stack,56,8,0,87.5,92.857,-5.357,-12.5,0.0,1,4
+P3 retrain s83 Mag only,swept_strict,V2_p3_full_s83,V1_frozen_v2stack,56,8,0,94.643,92.857,1.786,0.0,5.357,1,0
+P3 runtime turns visible,swept_strict,V1_frozen_v2stack,V1_legacy,72,8,0,93.056,54.167,38.889,20.833,58.333,32,4
+P3 retrain s31 turns visible,swept_strict,V2_p3_full_s31,V1_frozen_v2stack,72,8,0,87.5,93.056,-5.556,-16.667,6.944,4,8
+P3 retrain s47 turns visible,swept_strict,V2_p3_full_s47,V1_frozen_v2stack,72,8,0,87.5,93.056,-5.556,-16.667,5.556,5,9
+P3 retrain s83 turns visible,swept_strict,V2_p3_full_s83,V1_frozen_v2stack,72,8,0,86.111,93.056,-6.944,-18.056,2.778,4,9
+RunN full vs S1+1.5 turns_visible,strict,V2_S1_S2,V2_S1_S15,72,8,0,93.056,76.389,16.667,8.333,25.0,13,1
+RunN full vs S1+1.5 B4_delay_loss,strict,V2_S1_S2,V2_S1_S15,72,8,0,95.833,91.667,4.167,-4.167,12.5,5,2
+RunN full vs S1+1.5 blind_rand_occ,strict,V2_S1_S2,V2_S1_S15,72,24,0,100.0,100.0,0.0,0.0,0.0,0,0
+RunN full vs S1+1.5 limo,strict,V2_S1_S2,V2_S1_S15,64,16,64,95.312,51.562,43.75,34.375,53.125,30,2
+RunN full vs S1+1.5 scout,strict,V2_S1_S2,V2_S1_S15,64,16,64,81.25,48.438,32.812,25.0,39.062,21,0
+RunN full vs S1+1.5 stress,success,V2_S1_S2,V2_S1_S15,576,64,576,91.319,73.958,17.361,13.368,21.354,120,20
+B4 recovery change,arrival,dyn_ablation_lex D3_conf_a10,dyn_ablation_scalar_min D3_conf_a10,90,5,0,92.222,55.556,36.667,24.444,47.778,33,0
+B4 recovery change,static_contact,dyn_ablation_lex D3_conf_a10,dyn_ablation_scalar_min D3_conf_a10,90,5,0,0.0,41.111,-41.111,-54.444,-27.778,0,37
+B4 recovery change,moving_contact,dyn_ablation_lex D3_conf_a10,dyn_ablation_scalar_min D3_conf_a10,90,5,0,7.778,3.333,4.444,1.111,7.778,5,1
+B4 tube vs constant,arrival,dyn_ablation_lex D3_conf_a10,dyn_ablation_lex D2_const15,90,5,0,92.222,91.111,1.111,-2.222,4.444,5,4

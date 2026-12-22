@@ -1,0 +1,1 @@
+platform,layout_id,task,traffic,calibration_id,scene_file,scene_sha256,approach_L,opening_L,crossing_location_L,scheduled_mover_time_T,mover_speed_over_V,goal_tolerance_L,deadline_T,required_gap_L,reset_tolerance_L,reset_tolerance_rad,notes

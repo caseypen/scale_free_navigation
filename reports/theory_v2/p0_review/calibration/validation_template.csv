@@ -1,0 +1,1 @@
+platform,calibration_id,run_id,condition,maneuver,initial_speed_mps,stop_definition,measured_stop_m,predicted_stop_m,observed_minus_predicted_over_L,heading_error_rad,lateral_rmse_over_L,timing_uncertainty_s,measurement_uncertainty_m,raw_log_uri,notes

@@ -1,0 +1,1 @@
+platform,calibration_id,run_id,split,condition,maneuver,clock_id,sample_id,t_command_sent_s,t_command_applied_s,t_state_measured_s,t_state_received_s,command_v_mps,command_omega_radps,actual_v_mps,actual_omega_radps,ref_x_m,ref_y_m,ref_yaw_rad,reference_available,valid,notes

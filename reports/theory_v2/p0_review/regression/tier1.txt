@@ -1,0 +1,20 @@
+reference full decision (True, 'tier1') threshold 0.2396649436872122
+command [0. 0.] B 0.4700749616952624 tier2 threshold 0.09696723314583172 end 1.3
+command [0.08 0.  ] B -0.1655944476339661 tier2 threshold 0.09696723314583172 end 1.723524791782422
+analytic terminal point in body frame 0.3594057010909779 margin -0.16559429890902208
+first action [0.08 0.  ] S1.5 attempts 0 S2 used False
+reference projected_cbf decision (True, 'tier1') threshold 0.2396649436872122
+command [0. 0.] B 0.4700749616952624 tier2 threshold 0.09696723314583172 end 1.3
+command [0.08 0.  ] B -0.1655944476339661 tier2 threshold 0.09696723314583172 end 1.723524791782422
+analytic terminal point in body frame 0.3594057010909779 margin -0.16559429890902208
+first action [0.08 0.  ] S1.5 attempts 0 S2 used False
+compiled full decision (True, 'tier1') threshold 0.2396649436872122
+command [0. 0.] B 0.4700749616952624 tier2 threshold 0.09696723314583172 end 1.3
+command [0.08 0.  ] B -0.1655944476339661 tier2 threshold 0.09696723314583172 end 1.723524791782422
+analytic terminal point in body frame 0.3594057010909779 margin -0.16559429890902208
+first action [0.08 0.  ] S1.5 attempts 0 S2 used False
+compiled projected_cbf decision (True, 'tier1') threshold 0.2396649436872122
+command [0. 0.] B 0.4700749616952624 tier2 threshold 0.09696723314583172 end 1.3
+command [0.08 0.  ] B -0.1655944476339661 tier2 threshold 0.09696723314583172 end 1.723524791782422
+analytic terminal point in body frame 0.3594057010909779 margin -0.16559429890902208
+first action [0.08 0.  ] S1.5 attempts 0 S2 used False
