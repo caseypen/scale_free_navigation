@@ -1,0 +1,12 @@
+{
+  "static_pillar": {
+    "max_alt_error": 0.0,
+    "trace_digest": "00b3b6dcd93563ddf454868c550758776439d9998d493fc6b63712335a5f2e02",
+    "groups": 12
+  },
+  "hybrid_pillar": {
+    "max_alt_error": 0.0,
+    "trace_digest": "020b6c8a10e5bc73c1fa853a80c54bcd9f2fcffac75da63e120fed44770d74f4",
+    "groups": 12
+  }
+}

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同宽的 T 与矩形 · 轮廓对照</title>
+<style>
+:root{--ink:#12324b;--soft:#526b7d;--sea:#007565;--blue:#365aa9;--line:#d7e2e4;--rust:#b13c22}
+*{box-sizing:border-box}body{margin:0;background:#f4f7f7;color:var(--ink);font:16px/1.7 "Noto Sans CJK SC","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;padding:32px 24px 60px;margin:auto}h1,h2,p{margin:0}h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.04em;margin:5px 0 10px;line-height:1.35}
+h2{font-size:22px;margin-bottom:10px}header p{max-width:970px}header small,section small{letter-spacing:.09em;color:var(--sea);font-weight:700}
+section{margin-top:22px;padding:22px 24px;border:1px solid var(--line);border-radius:16px;background:white}
+.sub,footer{color:var(--soft);font-size:14px}footer{margin-top:18px}
+.row,.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.toolbar{justify-content:space-between;margin-bottom:12px}
+select,button{background:#fff;color:var(--ink);font:inherit;font-size:15px;cursor:pointer;border:1px solid #b9cfd2;padding:6px 12px;border-radius:8px;max-width:100%}
+button:hover,button:focus-visible{background:#eef6f5}input{accent-color:var(--sea);width:100%}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:14px}.panel{padding:13px;border-radius:12px;border:1px solid var(--line);min-width:0}
+.panel .toolbar{margin-bottom:8px}.panel select{border:none;font-weight:bold;background:#f1f6f8;color:inherit}
+#left{color:var(--sea)}#right{color:var(--blue)}.panel svg{display:block;width:100%;border-radius:6px;background:#f2f6f8}
+.bad,.warn{color:var(--rust);font-weight:700}.ok{color:var(--sea);font-weight:700}
+.stats{font-size:14px;margin-top:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--ink)}
+.timeline{display:grid;grid-template-columns:40px auto 40px 108px;align-items:center;gap:12px;margin:14px 0 10px}
+.timeline button{padding:5px}.timeline b{text-align:right}
+.info{border-left:3px solid var(--sea);padding:8px 15px;background:#eff8f6;margin:12px 0 0;font-size:15px}
+.table{overflow:auto;margin-top:10px}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+th,td{text-align:center;padding:9px 10px;border-bottom:1px solid #e5ecee}th{background:#eef4f6}th:first-child,td:first-child{text-align:left}
+td button{padding:0;border:none;font-size:14px;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+td.collision,td.low_margin{background:#fff1e8;color:#953417;font-weight:700}
+#heat{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:14px auto;max-width:790px;text-align:center}
+#heat svg{display:block;width:100%;max-width:206px;margin:5px auto 0}
+#heat b{font-size:14px}.scale{display:inline-block;background:linear-gradient(90deg,#ba3d22,#f6f8f6,#007768);width:100px;height:12px;margin:0 5px}
+#cell{color:var(--ink);font-family:monospace}hr{border:0;border-bottom:1px solid var(--line);margin:15px 0}
+@media(max-width:730px){body{font-size:15px}main{padding:22px 10px}section{padding:16px 12px}.panels{grid-template-columns:1fr}.panel{padding:9px}h2{font-size:19px}.toolbar{gap:6px}.timeline{gap:5px;grid-template-columns:34px auto 34px 90px}#heat{gap:5px}#heat b{font-size:12px}th,td{padding:7px}.stats,.sub{font-size:13px}}
+</style></head>
+<body><main>
+<header>
+<small>THEORY V2　 /　 C101　 /　 40 局配对仿真</small>
+<h1>同样宽的 T 和矩形，策略能看出区别吗？</h1>
+<p>模型没有收到 T 形标签。保持真实车体为 T，只把输入轮廓换成同宽矩形，343 个原轨迹状态中有 282 个动作发生变化。闭环中，精确 T 在 8 个场景都严格到达，外接矩形在其中 1 个场景撞上移动圆盘。单种子结果仅用于检查机制。</p>
+</header>
+<section id="replay">
+<div class="toolbar"><h2>01　同一时刻的两条轨迹</h2><select id="scene" aria-label="场景"></select></div>
+<div class="panels">
+<div class="panel" id="left"><div class="toolbar"><select id="a" aria-label="左图组别"></select><strong></strong></div><div class="plot"></div></div>
+<div class="panel" id="right"><div class="toolbar"><select id="b" aria-label="右图组别"></select><strong></strong></div><div class="plot"></div></div>
+</div>
+<div class="timeline"><button id="prev" aria-label="前一步">−</button><input aria-label="仿真步数" type="range" min="0" id="step"><button id="next" aria-label="后一步">+</button><b id="clock"></b></div>
+<p class="sub">实心车体用于判碰撞，黑色虚线表示不同的输入轮廓。灰色为固定障碍，橙色为移动圆盘，绿色圆环为目标。轨迹浅色段表示后续路径。每格 0.5 L，组名按真实车体 / 输入轮廓排列。</p>
+<div class="info" id="note"></div>
+</section>
+<section><h2>02　八个场景的全部结果</h2>
+<p class="sub">每格为结束时间 / 全程扫掠净空下界（L）。严格到达需无碰撞、进入目标半径 0.30 L 且下界 ≥ 0.025 L。点场景名回看，碰撞时间按终止步末显示。</p>
+<div class="table" id="matrix"></div><p class="sub">R 宽 0.40 L。T 在后端 0.20 L 长度内加宽到 0.60 L。B 全长宽 0.60 L。三者体长均为 L。每个 Hybrid 布局在其静态底图上增加一个匀速横穿圆盘。</p>
+</section>
+<section><div class="toolbar"><h2>03　同状态下的输入场</h2><select id="probe" aria-label="探针"></select></div>
+<p class="sub">20 个局部障碍探针和 1 个空场。F₁ 表示瞬时 CBF 余量，F₂ 表示备份轨迹净空。下图为 tanh 后的输入。横轴 ω 从左到右，纵轴 v 从下到上，均为 −1 到 +1。移动指针或轻触格点读数。</p>
+<div id="heat"></div><div class="toolbar"><div class="sub">负<span class="scale"></span>正　T、B 色限 ±1，差值色限 ±2</div><span id="cell"></span></div>
+<div id="probeRead" class="info"></div><div id="actions" class="table"></div>
+<p class="sub">替换只影响指明的一层。动作均由固定 C101 给出。不同层的影响不可直接相加，F₂ 的正值也不保证实际无碰撞。</p>
+</section>
+<footer>纯 S1 · C101 / ema_86 · 32 束可见命中点及真值速度 · 零延迟 · Δt = 0.15 · 时间以 L / v<sub>max</sub> 归一化。4 张底图、1 个策略种子，组间轨迹有重复。该结果不能支持任意形状泛化或安全保证。</footer>
+</main>
+<script>
+const D=__ARCHIVE__;
+const $=id=>document.getElementById(id), scene=$('scene'), step=$('step'), probe=$('probe'), dt=D.config.dt;
+const groupIds=Object.keys(D.groups), labels={straight:'直通道',pillar:'单侧柱',bend:'缓弯',stagger:'错位双柱'};
+const names=['static','hybrid'].flatMap(mode=>Object.keys(labels).map(k=>mode+'_'+k));
+const title=k=>(D.scenes[k].mode==='static'?'静态':'Hybrid')+' · '+labels[D.scenes[k].layout];
+const group=g=>g+'　'+D.groups[g].split('').join(' / ');
+const status={strict:'严格到达',low_margin:'低净空',collision:'碰撞',timeout:'超时',unresolved:'未决'};
+const obj={moving:'移动圆盘',post:'固定柱',wall:'墙'};
+const fixed=(n,k=2)=>n.toFixed(k), last=r=>r.path.length-1;
+function options(el, keys, format, start){for(let k of keys)el.add(new Option(format(k),k));el.value=start}
+options(scene,names,title,'hybrid_pillar');
+options($('a'),groupIds,group,'G2');options($('b'),groupIds,group,'G4');
+const points=path=>path.map(p=>p.slice(0,2).join(',')).join(' ');
+function draw(id,g,i,color) {
+ const r=D.runs[scene.value][g], s=D.scenes[scene.value], [real,input]=D.groups[g];
+ const j=Math.min(last(r),i), [x,y,angle]=r.path[j], t=j*dt, panel=$(id);
+ const badge=panel.querySelector('strong');
+ badge.className=r.status==='strict'?'ok':'bad';badge.textContent=status[r.status]+' · '+fixed(last(r)*dt);
+ let svg='<svg viewBox="-3.25 -2.05 6.5 4.10" role="img" aria-label="'+title(scene.value)+' '+group(g)+'"><g transform="scale(1 -1)">';
+ for(let n=-6;n<=6;n++)svg+='<path stroke="#dde6e8" stroke-width=".009" d="M'+n/2+' -2.05v4.1M-3.25 '+n/2+'h6.5"/>';
+ svg+='<circle cx="2.5" cy="0" r=".30" fill="#d6efe2" stroke="#39845f" stroke-width=".018"/>';
+ svg+='<circle cx="-2.5" cy="0" r=".055" fill="#163852"/>';
+ for(const [px,py,rad,vx,vy] of s.disks){
+   const moving=vx||vy, cy=py+t*vy, cx=px+t*vx;
+   svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+rad+'" fill="'+(moving?'#df602b':'#728494')+'"/>';
+   if(moving){
+     const sign=Math.sign(vy);
+     if(Math.abs(cy)>2.05+rad)svg+='<path transform="translate('+cx+' '+(Math.sign(cy)*1.91)+') scale(1 '+Math.sign(cy)+')" d="M-.08 0L0 .11L.08 0Z" fill="#df602b"/>';
+     else svg+='<path transform="translate('+cx+' '+cy+') scale(1 '+sign+')" d="M0 -.08V.08L-.05 .02M0 .08L.05 .02" stroke="white" fill="none" stroke-width=".024"/>';
+   }
+ }
+ for(const [p,alpha] of [[r.path,.28],[r.path.slice(0,j+1),1]])svg+='<polyline points="'+points(p)+'" stroke="'+color+'" stroke-width=".036" opacity="'+alpha+'" fill="none"/>';
+ svg+='<g transform="translate('+x+' '+y+') rotate('+(angle*180/Math.PI)+')"><polygon points="'+points(D.bodies[real])+'" fill="'+color+'" fill-opacity=".84" stroke="'+color+'" stroke-width=".017"/>';
+ if(input!==real)svg+='<polygon points="'+points(D.bodies[input])+'" fill="none" stroke="#101b2c" stroke-dasharray=".055 .045" stroke-width=".021"/>';
+ svg+='<path d="M-.13 0H.28L.17 .09M.28 0L.17 -.09" stroke="white" stroke-width=".035" fill="none"/></g></g></svg>';
+ const stamp=i>j?'定格于 '+fixed(t):'当前端点';
+ panel.querySelector('.plot').innerHTML=svg+'<div class="stats"><span>'+stamp+'　'+fixed(r.gap[j],4)+' L</span><b>全程下界　'+fixed(r.lower,4)+' L</b></div><div class="sub">网格复核最小值在 t ≈ '+fixed(r.at,3)+'，最近对象为'+obj[r.obj]+'。</div>';
+}
+function redraw(reset=false){
+ const runs=D.runs[scene.value], a=$('a').value,b=$('b').value;
+ step.max=Math.max(last(runs[a]),last(runs[b]));
+ if(reset)step.value=Math.min(last(runs[a]),last(runs[b]));
+ let i=+step.value;
+ $('clock').textContent='t = '+fixed(i*dt);
+ draw('left',a,i,'#007565');draw('right',b,i,'#365aa9');
+ const d=runs.G2.lower-runs.G4.lower;
+ $('note').textContent='固定对照 G2 与 G4　'+(scene.value==='hybrid_pillar'?
+ '两者真实车体均为 T。G2 绕过固定柱后到达，G4 在倒车调整后与横穿圆盘接触。G3 与 G4 共用相同命令轨迹。':
+ scene.value==='static_pillar'?'精确轮廓 G2 多用 3.30 个时间单位，最小净空下界也更低。G5 沿相同路径行驶，较大的实体轮廓使净空低于判分线。':
+ '两组都严格到达。G2 相对 G4 的净空下界变化为 '+(d>0?'+':'')+fixed(d,4)+' L。');
+}
+for(let el of [scene,$('a'),$('b')])el.onchange=()=>redraw(true);
+step.oninput=()=>redraw();$('prev').onclick=()=>{step.stepDown();redraw()};$('next').onclick=()=>{step.stepUp();redraw()};
+redraw(true);
+function table(head, rows){return '<table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.join('')+'</tr>').join('')+'</tbody></table>'}
+const rows=names.map(k=>['<td><button data-key="'+k+'">'+title(k)+'</button></td>',...groupIds.map(g=>{
+ const r=D.runs[k][g];
+ return '<td class="'+r.status+'">'+(r.status==='strict'?'':status[r.status]+' ')+fixed(last(r)*dt)+' / '+fixed(r.lower,4)+'</td>';
+})]);
+rows.push(['<td>严格到达</td>',...groupIds.map(g=>'<td><b>'+D.outcomes[g].strict+' / 8</b></td>')]);
+$('matrix').innerHTML=table(['场景',...groupIds.map(group)],rows);
+document.querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{scene.value=btn.dataset.key;redraw(true);$('replay').scrollIntoView()});
+
+function probeTitle(i){
+ const k=D.probes[i].name;
+ if(k==='empty')return '空场 · 负对照';
+ const [x,side,motion]=k.split('_');
+ return 'x = '+x.slice(1)+' L · '+(side.endsWith('+1')?'左侧':'右侧')+' · '+(motion.endsWith('0')?'静态':'移动');
+}
+options(probe,D.probes.map((p,i)=>i),probeTitle,D.probes.findIndex(p=>p.name==='x+0.22_side-1_moving0'));
+function rgb(x){
+ const base=[246,248,246], end=x>0?[0,119,104]:[186,61,34];
+ return 'rgb('+base.map((a,i)=>Math.round(a+(end[i]-a)*Math.min(1,Math.abs(x)))).join(',')+')';
+}
+function drawProbe(){
+ const r=D.probes[probe.value];
+ let html='';
+ for(let j=0;j<2;j++)for(const k of ['T','B','T − B']){
+   const label=(j?'F₂':'F₁')+' · '+k;
+   html+='<div><b>'+label+'</b><svg viewBox="0 0 110 110" aria-label="'+label+'">';
+   for(let v=0;v<11;v++)for(let w=0;w<11;w++){
+     const x=k==='T − B'?r.T[j][v][w]-r.B[j][v][w]:r[k][j][v][w];
+     const text=label+' = '+fixed(x,4)+'　(v, ω) = ('+fixed((v-5)/5,1)+', '+fixed((w-5)/5,1)+')';
+     html+='<rect x="'+w*10+'" y="'+(10-v)*10+'" width="10" height="10" stroke="white" stroke-width=".35" fill="'+rgb(x/(k==='T − B'?2:1))+'" data-val="'+text+'"/>';
+   }
+   html+='</svg></div>';
+ }
+ $('heat').innerHTML=html;
+ $('cell').textContent='11 × 11 网格';
+ const show=e=>{if(e.target.dataset.val)$('cell').textContent=e.target.dataset.val};
+ $('heat').onpointerover=show;$('heat').onclick=show;
+ const dv=r.u.T[0]-r.u.B[0], dw=r.u.T[1]-r.u.B[1];
+ $('probeRead').textContent='可见命中 '+r.hits+' 点。原始 F₂ 有 '+r.signs+' / 121 格的正值判定改变。首动作差 T − B 为 ('+fixed(dv,3)+', '+fixed(dw,3)+')。';
+ const keys=['R','T','B','swap_F1','swap_F2'];
+ $('actions').innerHTML=table(['首动作','R','T','B','T 换入 B 的 F₁','T 换入 B 的 F₂'],['v','ω'].map((v,j)=>['<td>'+v+'</td>',...keys.map(k=>'<td>'+fixed(r.u[k][j],4)+'</td>')]));
+}
+probe.onchange=drawProbe;drawProbe();
+</script></body></html>

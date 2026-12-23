@@ -1,0 +1,110 @@
+{
+  "retained_bc_episodes": {
+    "records": 2356,
+    "front": 31,
+    "depth_at_most_0.2L": 0,
+    "span_at_most_1.5_stem": 8,
+    "rear": 18,
+    "depth_range_L": [
+      0.350808,
+      0.646815
+    ]
+  },
+  "ppo_c_by_run": {
+    "C101": {
+      "records": 6225,
+      "front": 180,
+      "depth_at_most_0.2L": 0,
+      "span_at_most_1.5_stem": 48,
+      "rear": 177,
+      "depth_range_L": [
+        0.350921,
+        0.649909
+      ]
+    },
+    "C113": {
+      "records": 6177,
+      "rear": 204,
+      "depth_at_most_0.2L": 0,
+      "span_at_most_1.5_stem": 56,
+      "front": 194,
+      "depth_range_L": [
+        0.350853,
+        0.649814
+      ]
+    },
+    "C127": {
+      "records": 6205,
+      "front": 218,
+      "depth_at_most_0.2L": 0,
+      "span_at_most_1.5_stem": 55,
+      "rear": 170,
+      "depth_range_L": [
+        0.351414,
+        0.649546
+      ]
+    },
+    "C139": {
+      "records": 6170,
+      "front": 218,
+      "depth_at_most_0.2L": 0,
+      "span_at_most_1.5_stem": 55,
+      "rear": 189,
+      "depth_range_L": [
+        0.350003,
+        0.648213
+      ]
+    },
+    "C151": {
+      "records": 6138,
+      "rear": 169,
+      "depth_at_most_0.2L": 0,
+      "span_at_most_1.5_stem": 42,
+      "front": 174,
+      "depth_range_L": [
+        0.351077,
+        0.649634
+      ]
+    },
+    "C163": {
+      "records": 6182,
+      "rear": 191,
+      "depth_at_most_0.2L": 0,
+      "span_at_most_1.5_stem": 49,
+      "front": 185,
+      "depth_range_L": [
+        0.350042,
+        0.64967
+      ]
+    },
+    "C179": {
+      "records": 6083,
+      "front": 194,
+      "depth_at_most_0.2L": 0,
+      "span_at_most_1.5_stem": 63,
+      "rear": 210,
+      "depth_range_L": [
+        0.350163,
+        0.649704
+      ]
+    },
+    "C191": {
+      "records": 6202,
+      "front": 220,
+      "depth_at_most_0.2L": 0,
+      "span_at_most_1.5_stem": 58,
+      "rear": 186,
+      "depth_range_L": [
+        0.350632,
+        0.64916
+      ]
+    }
+  },
+  "ppo_c_totals": {
+    "records": 49382,
+    "front": 1583,
+    "depth_at_most_0.2L": 0,
+    "span_at_most_1.5_stem": 426,
+    "rear": 1496
+  }
+}

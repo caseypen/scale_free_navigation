@@ -1,0 +1,244 @@
+{
+  "bc": {
+    "records": 2356,
+    "L": {
+      "count": 54,
+      "min_depth": 0.28695970000000004,
+      "max_depth": 0.41560228,
+      "at_most_02": 0,
+      "centered": 0
+    },
+    "F": {
+      "count": 31,
+      "min_depth": 0.35080832,
+      "max_depth": 0.6468155,
+      "at_most_02": 0,
+      "centered": 31
+    },
+    "T": {
+      "count": 18,
+      "min_depth": 0.35596426999999997,
+      "max_depth": 0.57038687,
+      "at_most_02": 0,
+      "centered": 18
+    }
+  },
+  "ppo": {
+    "records": 49382,
+    "L": {
+      "count": 3186,
+      "min_depth": 0.28003255,
+      "max_depth": 0.41997007,
+      "at_most_02": 0,
+      "centered": 0
+    },
+    "F": {
+      "count": 1583,
+      "min_depth": 0.35004243,
+      "max_depth": 0.6498139,
+      "at_most_02": 0,
+      "centered": 1583
+    },
+    "T": {
+      "count": 1496,
+      "min_depth": 0.35000327,
+      "max_depth": 0.64990868,
+      "at_most_02": 0,
+      "centered": 1496
+    }
+  },
+  "by_seed": {
+    "C101": {
+      "records": 6225,
+      "L": {
+        "count": 398,
+        "min_depth": 0.28008784,
+        "max_depth": 0.41915202,
+        "at_most_02": 0,
+        "centered": 0
+      },
+      "F": {
+        "count": 180,
+        "min_depth": 0.35174212,
+        "max_depth": 0.6481823600000001,
+        "at_most_02": 0,
+        "centered": 180
+      },
+      "T": {
+        "count": 177,
+        "min_depth": 0.35092121,
+        "max_depth": 0.64990868,
+        "at_most_02": 0,
+        "centered": 177
+      }
+    },
+    "C113": {
+      "records": 6177,
+      "L": {
+        "count": 381,
+        "min_depth": 0.28028949999999997,
+        "max_depth": 0.41986442,
+        "at_most_02": 0,
+        "centered": 0
+      },
+      "T": {
+        "count": 204,
+        "min_depth": 0.35085332999999996,
+        "max_depth": 0.64823879,
+        "at_most_02": 0,
+        "centered": 204
+      },
+      "F": {
+        "count": 194,
+        "min_depth": 0.35360153,
+        "max_depth": 0.6498139,
+        "at_most_02": 0,
+        "centered": 194
+      }
+    },
+    "C127": {
+      "records": 6205,
+      "F": {
+        "count": 218,
+        "min_depth": 0.35256447,
+        "max_depth": 0.64954552,
+        "at_most_02": 0,
+        "centered": 218
+      },
+      "L": {
+        "count": 391,
+        "min_depth": 0.2804973,
+        "max_depth": 0.41997007,
+        "at_most_02": 0,
+        "centered": 0
+      },
+      "T": {
+        "count": 170,
+        "min_depth": 0.35141385,
+        "max_depth": 0.64882449,
+        "at_most_02": 0,
+        "centered": 170
+      }
+    },
+    "C139": {
+      "records": 6170,
+      "L": {
+        "count": 399,
+        "min_depth": 0.28029649,
+        "max_depth": 0.41991001,
+        "at_most_02": 0,
+        "centered": 0
+      },
+      "F": {
+        "count": 218,
+        "min_depth": 0.35077846,
+        "max_depth": 0.64699482,
+        "at_most_02": 0,
+        "centered": 218
+      },
+      "T": {
+        "count": 189,
+        "min_depth": 0.35000327,
+        "max_depth": 0.6482125599999999,
+        "at_most_02": 0,
+        "centered": 189
+      }
+    },
+    "C151": {
+      "records": 6138,
+      "L": {
+        "count": 405,
+        "min_depth": 0.2801286,
+        "max_depth": 0.41978899000000003,
+        "at_most_02": 0,
+        "centered": 0
+      },
+      "T": {
+        "count": 169,
+        "min_depth": 0.35107743,
+        "max_depth": 0.64914516,
+        "at_most_02": 0,
+        "centered": 169
+      },
+      "F": {
+        "count": 174,
+        "min_depth": 0.35157978,
+        "max_depth": 0.64963367,
+        "at_most_02": 0,
+        "centered": 174
+      }
+    },
+    "C163": {
+      "records": 6182,
+      "L": {
+        "count": 399,
+        "min_depth": 0.28004086,
+        "max_depth": 0.4195848,
+        "at_most_02": 0,
+        "centered": 0
+      },
+      "T": {
+        "count": 191,
+        "min_depth": 0.350252,
+        "max_depth": 0.64957715,
+        "at_most_02": 0,
+        "centered": 191
+      },
+      "F": {
+        "count": 185,
+        "min_depth": 0.35004243,
+        "max_depth": 0.64967043,
+        "at_most_02": 0,
+        "centered": 185
+      }
+    },
+    "C179": {
+      "records": 6083,
+      "L": {
+        "count": 417,
+        "min_depth": 0.28003255,
+        "max_depth": 0.41984772,
+        "at_most_02": 0,
+        "centered": 0
+      },
+      "F": {
+        "count": 194,
+        "min_depth": 0.35156389,
+        "max_depth": 0.6490217,
+        "at_most_02": 0,
+        "centered": 194
+      },
+      "T": {
+        "count": 210,
+        "min_depth": 0.35016347999999997,
+        "max_depth": 0.64970376,
+        "at_most_02": 0,
+        "centered": 210
+      }
+    },
+    "C191": {
+      "records": 6202,
+      "F": {
+        "count": 220,
+        "min_depth": 0.35159967000000003,
+        "max_depth": 0.64915966,
+        "at_most_02": 0,
+        "centered": 220
+      },
+      "L": {
+        "count": 396,
+        "min_depth": 0.28004436,
+        "max_depth": 0.41897479,
+        "at_most_02": 0,
+        "centered": 0
+      },
+      "T": {
+        "count": 186,
+        "min_depth": 0.35063237999999997,
+        "max_depth": 0.64878422,
+        "at_most_02": 0,
+        "centered": 186
+      }
+    }
+  }
+}

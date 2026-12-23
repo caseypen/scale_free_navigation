@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 540" role="img">
+<title>Strict arrival, exact minus box, with 95% paired bootstrap intervals</title>
+<rect width="980" height="540" fill="#f8fafb" rx="16"/>
+<g font-family="Arial, sans-serif" fill="#17364c" font-size="16">
+<text x="32" y="38" font-size="22" font-weight="bold">Strict arrival · exact contour minus bounding box</text>
+<text x="32" y="66" fill="#526b7d">Same physical body and policy. Paired differences in percentage points (95% bootstrap intervals).</text>
+<path d="M280.0 106V478" stroke="#d8e2e7" stroke-width="1.4"/>
+<text x="280.0" y="97" text-anchor="middle">-45</text>
+<path d="M380.0 106V478" stroke="#d8e2e7" stroke-width="1.4"/>
+<text x="380.0" y="97" text-anchor="middle">-22.5</text>
+<path d="M480.0 106V478" stroke="#6c8395" stroke-width="1.4"/>
+<text x="480.0" y="97" text-anchor="middle">0</text>
+<path d="M580.0 106V478" stroke="#d8e2e7" stroke-width="1.4"/>
+<text x="580.0" y="97" text-anchor="middle">22.5</text>
+<path d="M680.0 106V478" stroke="#d8e2e7" stroke-width="1.4"/>
+<text x="680.0" y="97" text-anchor="middle">45</text>
+<text x="32" y="166" font-weight="bold">Balanced</text>
+<text fill="#007466" x="140" y="135">Rear T</text>
+<path stroke="#007466" stroke-width="3" d="M431.099537037037 129H488.3912037037037"/>
+<circle cx="458.58796296296293" cy="129" r="6" fill="#007466"/>
+<text x="722" y="135">-4.82   [-11.00, +1.89]</text>
+<text fill="#3255ad" x="140" y="169">Front T</text>
+<path stroke="#3255ad" stroke-width="3" d="M444.1203703703704 163H483.7615740740741"/>
+<circle cx="466.400462962963" cy="163" r="6" fill="#3255ad"/>
+<text x="722" y="169">-3.06   [-8.07, +0.85]</text>
+<text fill="#8b4c8c" x="140" y="203">L shape</text>
+<path stroke="#8b4c8c" stroke-width="3" d="M302.9166666666667 197H417.21064814814815"/>
+<circle cx="362.2337962962963" cy="197" r="6" fill="#8b4c8c"/>
+<text x="722" y="203">-26.50   [-39.84, -14.13]</text>
+<path d="M26 225H952" stroke="#d8e2e7"/>
+<text x="32" y="292" font-weight="bold">Static</text>
+<text fill="#007466" x="140" y="261">Rear T</text>
+<path stroke="#007466" stroke-width="3" d="M464.9537037037037 255H523.9814814814815"/>
+<circle cx="491.5740740740741" cy="255" r="6" fill="#007466"/>
+<text x="722" y="261">+2.60   [-3.39, +9.90]</text>
+<text fill="#3255ad" x="140" y="295">Front T</text>
+<path stroke="#3255ad" stroke-width="3" d="M449.9074074074074 289H492.73148148148147"/>
+<circle cx="474.21296296296293" cy="289" r="6" fill="#3255ad"/>
+<text x="722" y="295">-1.30   [-6.77, +2.86]</text>
+<text fill="#8b4c8c" x="140" y="329">L shape</text>
+<path stroke="#8b4c8c" stroke-width="3" d="M319.1203703703704 323H444.1203703703704"/>
+<circle cx="383.93518518518516" cy="323" r="6" fill="#8b4c8c"/>
+<text x="722" y="329">-21.61   [-36.20, -8.07]</text>
+<path d="M26 351H952" stroke="#d8e2e7"/>
+<text x="32" y="418" font-weight="bold">Hybrid</text>
+<text fill="#007466" x="140" y="387">Rear T</text>
+<path stroke="#007466" stroke-width="3" d="M389.14351851851853 381H461.48148148148147"/>
+<circle cx="425.60185185185185" cy="381" r="6" fill="#007466"/>
+<text x="722" y="387">-12.24   [-20.44, -4.17]</text>
+<text fill="#3255ad" x="140" y="421">Front T</text>
+<path stroke="#3255ad" stroke-width="3" d="M432.5462962962963 415H481.7361111111111"/>
+<circle cx="458.58796296296293" cy="415" r="6" fill="#3255ad"/>
+<text x="722" y="421">-4.82   [-10.68, +0.39]</text>
+<text fill="#8b4c8c" x="140" y="455">L shape</text>
+<path stroke="#8b4c8c" stroke-width="3" d="M280.9259259259259 449H396.08796296296293"/>
+<circle cx="340.5324074074074" cy="449" r="6" fill="#8b4c8c"/>
+<text x="722" y="455">-31.38   [-44.79, -18.88]</text>
+<text x="32" y="515" fill="#526b7d">8 seeds × 24 layout blocks. Balanced gives 50% weight each to static and hybrid conditions.</text></g></svg>

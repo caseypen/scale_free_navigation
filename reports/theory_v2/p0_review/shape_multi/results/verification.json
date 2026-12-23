@@ -1,0 +1,269 @@
+{
+  "lock": "9614fa0b78b20ba0488dc6e7e9feba42d8548d2684c35b89bdc7444d4686b27a",
+  "drive": "23d8a41d01c4159cbc431773bba07eb0883a8ed158d9344e4e8ddbc26069d3d8",
+  "numpy": "2.5.5",
+  "reference": {
+    "n": 144,
+    "dense_min": 0.02571258669108817,
+    "bracket_min": 0.02501558683609828,
+    "near": 0
+  },
+  "records": 1152,
+  "groups": 13824,
+  "nodes": 177443072,
+  "max_replay_error": 1.1102230246251565e-16,
+  "max_width": 0.0007059020742450905,
+  "near": 23,
+  "threshold": 21,
+  "refined": {
+    "above": 9,
+    "positive": 14
+  },
+  "outcomes": {
+    "strict": 11122,
+    "collision": 1316,
+    "timeout": 1137,
+    "low_margin": 237,
+    "unresolved": 12
+  },
+  "collision_objects": {
+    "moving": 302,
+    "post": 1014
+  },
+  "neural_replays": 48,
+  "neural_steps": 2458,
+  "threshold_cases": [
+    {
+      "seed": 101,
+      "key": "b01_p_late",
+      "group": "LL",
+      "outcome": "low_margin",
+      "lo": 0.024966346567503694,
+      "hi": 0.025662450447124147,
+      "dense": 0.025662450447124202,
+      "refined": "above"
+    },
+    {
+      "seed": 101,
+      "key": "b16_m_early",
+      "group": "BL",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.0006846238634539703,
+      "dense": 0.0006846238634539148,
+      "refined": "positive"
+    },
+    {
+      "seed": 113,
+      "key": "b04_p_late",
+      "group": "BT",
+      "outcome": "low_margin",
+      "lo": 0.02452649992021573,
+      "hi": 0.02523104184437308,
+      "dense": 0.025231041844373026,
+      "refined": "above"
+    },
+    {
+      "seed": 113,
+      "key": "b04_p_late",
+      "group": "TT",
+      "outcome": "low_margin",
+      "lo": 0.02452649992021573,
+      "hi": 0.02523104184437308,
+      "dense": 0.025231041844372998,
+      "refined": "above"
+    },
+    {
+      "seed": 113,
+      "key": "b15_p_late",
+      "group": "BL",
+      "outcome": "low_margin",
+      "lo": 0.024335317678608706,
+      "hi": 0.025034460702482497,
+      "dense": 0.025034460702482386,
+      "refined": "above"
+    },
+    {
+      "seed": 127,
+      "key": "b02_p_static",
+      "group": "BL",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.0005526665279217968,
+      "dense": 0.0005526665279219078,
+      "refined": "positive"
+    },
+    {
+      "seed": 127,
+      "key": "b14_p_early",
+      "group": "BL",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.0006765742662526719,
+      "dense": 0.0006765742662527274,
+      "refined": "positive"
+    },
+    {
+      "seed": 127,
+      "key": "b14_p_late",
+      "group": "BL",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.0003212919781795942,
+      "dense": 0.00032129197817970523,
+      "refined": "positive"
+    },
+    {
+      "seed": 127,
+      "key": "b14_p_static",
+      "group": "BL",
+      "outcome": "timeout",
+      "lo": 8.76182752266933e-05,
+      "hi": 0.0006449175996548484,
+      "dense": 0.0006449175996547374,
+      "refined": "positive"
+    },
+    {
+      "seed": 139,
+      "key": "b00_p_late",
+      "group": "BB",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.0005596278926280618,
+      "dense": 0.0005596278926279785,
+      "refined": "positive"
+    },
+    {
+      "seed": 139,
+      "key": "b00_p_late",
+      "group": "FB",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.0005596278926280618,
+      "dense": 0.0005596278926279785,
+      "refined": "positive"
+    },
+    {
+      "seed": 139,
+      "key": "b00_p_late",
+      "group": "LB",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.0005596278926280618,
+      "dense": 0.0005596278926279508,
+      "refined": "positive"
+    },
+    {
+      "seed": 139,
+      "key": "b00_p_late",
+      "group": "RR",
+      "outcome": "low_margin",
+      "lo": 0.024640033882028897,
+      "hi": 0.025321361534716508,
+      "dense": 0.025321361534716424,
+      "refined": "above"
+    },
+    {
+      "seed": 139,
+      "key": "b08_p_late",
+      "group": "EE",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.0002516004450789089,
+      "dense": 0.0002516004450788534,
+      "refined": "positive"
+    },
+    {
+      "seed": 151,
+      "key": "b02_m_static",
+      "group": "BT",
+      "outcome": "timeout",
+      "lo": 0.00010230631125263823,
+      "hi": 0.0006596056356807933,
+      "dense": 0.0006596056356807933,
+      "refined": "positive"
+    },
+    {
+      "seed": 163,
+      "key": "b04_m_late",
+      "group": "BT",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.0003177100029010116,
+      "dense": 0.0003177100029010116,
+      "refined": "positive"
+    },
+    {
+      "seed": 163,
+      "key": "b04_p_early",
+      "group": "BL",
+      "outcome": "low_margin",
+      "lo": 0.024594535758260858,
+      "hi": 0.02529907768241821,
+      "dense": 0.02529907768241832,
+      "refined": "above"
+    },
+    {
+      "seed": 163,
+      "key": "b07_p_late",
+      "group": "EE",
+      "outcome": "low_margin",
+      "lo": 0.02497628315684515,
+      "hi": 0.025661976615121013,
+      "dense": 0.025661976615121068,
+      "refined": "above"
+    },
+    {
+      "seed": 179,
+      "key": "b03_m_early",
+      "group": "BL",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.0006771516158964042,
+      "dense": 0.0006771516158964319,
+      "refined": "positive"
+    },
+    {
+      "seed": 179,
+      "key": "b12_m_late",
+      "group": "BL",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.0005920236379775012,
+      "dense": 0.0005920236379774457,
+      "refined": "positive"
+    },
+    {
+      "seed": 179,
+      "key": "b20_m_late",
+      "group": "TT",
+      "outcome": "low_margin",
+      "lo": 0.02467275717700189,
+      "hi": 0.02537378854467448,
+      "dense": 0.02537378854467448,
+      "refined": "above"
+    },
+    {
+      "seed": 191,
+      "key": "b17_p_early",
+      "group": "BT",
+      "outcome": "low_margin",
+      "lo": 0.024320939609136588,
+      "hi": 0.025016732687074134,
+      "dense": 0.025016732687074023,
+      "refined": "above"
+    },
+    {
+      "seed": 191,
+      "key": "b22_p_late",
+      "group": "EE",
+      "outcome": "unresolved",
+      "lo": 0.0,
+      "hi": 0.00025890340591161465,
+      "dense": 0.0002589034059115036,
+      "refined": "positive"
+    }
+  ],
+  "main_delta": -0.048177083333331816,
+  "diagnostic_tightened_delta": -0.04687499999999856
+}

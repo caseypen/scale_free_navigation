@@ -1,0 +1,115 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Theory v2 · 多轮廓配对实验</title>
+<style>
+:root{--bg:#f2f6f6;--ink:#15344a;--sea:#007466;--line:#d5e3e4;--faint:#526b7c;--blue:#3255ad}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 "Noto Sans CJK SC","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,100%);margin:auto;padding:32px 24px 64px}h1,h2,p,h3{margin:0}h1{letter-spacing:-.04em;font-size:clamp(26px,4vw,39px);line-height:1.3;margin:7px 0 14px}
+h2{font-size:21px;letter-spacing:-.025em}h3{font-size:16px}small{font-weight:700;color:var(--sea);letter-spacing:.1em}
+section{padding:22px 24px;background:white;border:1px solid var(--line);border-radius:16px;margin:18px 0}
+.note,footer{color:var(--faint);font-size:14px;margin-top:10px}.brief{border-left:3px solid var(--sea);background:#edf8f4;padding:10px 14px;margin:12px 0}
+#bodies{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:20px;text-align:center;font-size:14px}
+#bodies div{border-radius:10px;padding:6px;background:white;border:1px solid var(--line)}
+svg{display:block;width:100%}#bodies svg{max-width:155px;margin:auto}#bodies span{display:block;color:var(--faint);font-size:13px}
+.row{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+select,button{cursor:pointer;color:var(--ink);border:1px solid #b5ccd0;background:white;padding:7px 12px;border-radius:8px;font:inherit;max-width:100%}
+button:hover,button:focus-visible{background:#eff5f6}input{width:100%;accent-color:var(--sea)}
+.effect{display:grid;grid-template-columns:130px 1fr 235px;align-items:center;gap:10px;margin:8px 0}
+.effect strong{font-size:16px}.effect svg{height:44px}#plot{margin:14px 0 6px}
+.scroll{overflow:auto;margin-top:15px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}th,td{padding:8px 12px;text-align:right;border-bottom:1px solid #e4ebed}th{background:#eff5f6}
+td:first-child,th:first-child{text-align:left}tr.focus{color:var(--sea);font-weight:700}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.card{border:1px solid var(--line);border-radius:10px;padding:13px}.card svg{background:#f4f7f9;border-radius:6px;margin:10px 0}
+.timeline{display:grid;grid-template-columns:42px 1fr 42px 90px;gap:10px;align-items:center;margin-top:14px}
+.bad{color:#ad3e22}.ok{color:#007466}.legend{display:flex;justify-content:space-between;color:var(--faint);font-size:13px;margin:0 245px 0 140px}
+@media(max-width:780px){main{padding:24px 10px}section{padding:14px}#bodies{grid-template-columns:repeat(3,1fr);gap:6px}#bodies span{font-size:12px}h2{font-size:19px}.cols{grid-template-columns:1fr}.effect{grid-template-columns:auto 1fr;gap:0}.effect svg{grid-column:1/3;grid-row:2}.effect span{text-align:right;font-size:14px}.legend{margin:0}.effect strong{font-size:14px}.timeline{gap:6px}.timeline button{padding:4px 9px}td,th{padding:7px}.card{padding:10px}}
+</style></head><body>
+<main><header><small>THEORY V2　 /　 8 个策略种子　 /　 24 张新底图</small>
+<h1>机器人轮廓怎样影响导航决策？</h1>
+<p id="headline"></p>
+<div id="bodies"></div><p class="note">沿 +x 向右，黑点为固定参考点，虚线为 B 的边界。下方依次给出宽度 / 面积，单位为 L / L²。三种异形车与 B 等外宽、与 E 等面积。</p></header>
+<section>
+<div class="row"><h2>01　相同实体，输入精确轮廓或外框</h2><select aria-label="统计条件" id="mode"></select></div>
+<p class="note">图中显示严格到达率之差，单位为百分点。圆点为配对均值，线段为 95% 区间。竖线为零差异。主比较为后横梁 T 两域等权，其余为探索性对照。</p>
+<div id="plot"></div><div id="legend" class="legend"></div><div id="summary" class="brief"></div>
+<div id="seed" class="scroll"></div><p class="note">按训练种子和分层底图成对重采样 30,000 次。镜像及两种横穿相位保留在同一底图内。两域等权时，静态占 50%，早到和晚到各占 25%。本页前两节共享上方统计条件。</p>
+</section>
+<section><h2>02　全部 12 组的表现</h2>
+<p class="note">首字母是仿真实体，第二个字母是策略输入轮廓。每组显示该条件下的加权比例。净空列为各局最小扫掠净空下界的均值，碰撞计零。</p>
+<div id="matrix" class="scroll"></div>
+<div id="sensitivity" class="brief"></div>
+<p class="note">同状态替换固定了可见点、速度、上条命令和宽长比。先按轨迹计算比例再汇总。不同输入导致闭环轨迹分叉后，不再逐步共享观测。TT、FF、LL 对 EE 的比较同时改变外宽和辅助量。</p>
+</section>
+<section><div class="row"><h2>03　成对的成功与失败</h2><select id="example" aria-label="配对示例"></select></div>
+<p class="note">逐种轮廓、相位和胜负方向，按种子和场景名排序后展示首个结局不一致的配对。该选择用于定位机制。这里的案例独立于上方统计筛选。</p>
+<div class="cols" id="duo"></div>
+<div class="timeline"><button id="prev" aria-label="前一步">−</button><input aria-label="步数" type="range" id="step" min="0"><button id="next" aria-label="后一步">+</button><b id="time"></b></div>
+<p id="caption" class="note"></p><p class="note">实心车体按真实轮廓判碰撞，黑色虚线是不同的输入轮廓。灰色为固定柱，橙色为移动圆盘，绿色圆环为目标，网格间隔 0.5 L。较早终止的一侧保留终止画面。时间按 L / v_max 归一化。</p>
+</section>
+<section><h2>04　失败集中在哪里？</h2>
+<p class="brief">晚到横穿时，后横梁 T 精确输入有 99 次碰撞，其中 71 次先接触固定柱，28 次接触移动圆盘。L 形精确输入的 314 次超时中，197 次在最后 10 步移动不足 0.10 L。碰撞对象与末段移动距离为事后诊断。</p>
+<p class="note">训练中已有近似轮廓。测试的横梁厚度 0.20 L 小于训练存档中同类样本。L 形的主杆还相对运动参考点偏移了 0.10 L。主比较按预定规则保留保守判分。更密的复核若将 9 条低净空到达改判为严格到达，主差值为 −4.69 个百分点。</p></section>
+<footer>纯 S1 · 32 束可见命中点及速度真值 · 零延迟 · 步长 0.15 · 到达半径 0.30 L · 严格净空线 0.025 L。8 种子 × 24 底图 × 2 镜像方向 × 3 条件 × 6 种输入，合计 6,912 条命令轨迹和 13,824 条实体判分。组间共享命令前缀。训练存档已有三类近似形状。本实验不能证明任意形状安全泛化。</footer></main>
+<script>
+const D=__DATA__;
+const $=id=>document.getElementById(id), mode=$('mode'), step=$('step'), ex=$('example');
+const f=(v,n=2)=>v.toFixed(n), pct=v=>f(v*100)+'%', signed=v=>(v>0?'+':'')+f(v*100);
+const colors={T:'#007466',F:'#3255ad',L:'#8b4c8c'}, names={R:'基准 R',E:'等面积 E',B:'外框 B',T:'后梁 T',F:'前梁 F',L:'偏置 L'};
+const points=ps=>ps.map(p=>p.slice(0,2).join(',')).join(' ');
+function body(k,fill,sw){
+ return '<polygon points="'+points(D.bodies[k].vertices)+'" fill="'+fill+'" fill-opacity=".86" stroke="'+fill+'" stroke-width="'+sw+'"/>';
+}
+const outline='<rect x="-.5" y="-.3" width="1" height=".6" fill="none" stroke="#263c51" stroke-width=".014" stroke-dasharray=".04 .04"/>';
+$('bodies').innerHTML=[...'REBTFL'].map(k=>'<div><b>'+names[k]+'</b><svg viewBox="-.71 -.44 1.42 .88"><g transform="scale(1 -1)">'+body(k,colors[k]||'#6a859c',.012)+outline+'<circle r=".024" fill="#132b45"/></g></svg><span>'+f(D.bodies[k].width)+' / '+f(D.bodies[k].area)+'</span></div>').join('');
+for(const [k,label] of Object.entries(D.labels))mode.add(new Option(label,k));
+const primary=D.stats.balanced.contrasts['TT-TB'].strict;
+$('headline').textContent='固定后横梁 T 实体，将输入轮廓从同宽外框换成精确 T，严格到达率的配对变化为 '+signed(primary.mean)+' 个百分点，95% 区间为 ['+primary.ci.map(signed).join(', ')+']。'+(primary.ci[0]<=0&&primary.ci[1]>=0?'区间覆盖零，尚不能确认平均收益。':'解释范围限于当前场景与权重。');
+function table(cols,rows){
+ return '<table><thead><tr>'+cols.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr class="'+(row[0].startsWith('TT')?'focus':'')+'">'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function stats(){
+ const o=D.stats[mode.value], g=o.groups, cmp=k=>o.contrasts[k+k+'-'+k+'B'];
+ const keys=[...'TFL'], limit=Math.max(2,Math.ceil(Math.max(...keys.flatMap(k=>cmp(k).strict.ci.map(x=>Math.abs(x)*100)))));
+ const X=x=>50+48*x*100/limit+'%';
+ $('plot').innerHTML=keys.map(k=>{
+ const a=cmp(k).strict;
+ return '<div class="effect"><strong style="color:'+colors[k]+'">'+D.shapes[k]+'</strong><svg><path stroke="#d4dee6" stroke-width="1" d="M0 22h1200"/><line x1="50%" x2="50%" y1="0" y2="44" stroke="#536d84"/><line x1="'+X(a.ci[0])+'" x2="'+X(a.ci[1])+'" y1="22" y2="22" stroke="'+colors[k]+'" stroke-width="4"/><circle cx="'+X(a.mean)+'" cy="22" r="7" fill="'+colors[k]+'"/></svg><span><b>'+signed(a.mean)+'</b>　['+a.ci.map(signed).join(', ')+']</span></div>';
+ }).join('');
+ $('legend').innerHTML='<span>−'+limit+'　外框较高</span><span>精确轮廓较高　+'+limit+'</span>';
+ const t=cmp('T');
+ $('summary').textContent=D.labels[mode.value]+' · 真实后横梁 T　精确输入 '+pct(g.TT.average.strict)+'，外框输入 '+pct(g.TB.average.strict)+'。共 '+g.TT.n+' 对，只有精确输入严格到达 '+t.wins+' 对，只有外框输入严格到达 '+t.losses+' 对。计数按原始场景，比例按所选条件加权。';
+ $('seed').innerHTML=table(['各种子差值（百分点）',...D.seeds],keys.map(k=>[k+k+' − '+k+'B',...cmp(k).strict.seeds.map(signed)]));
+ $('matrix').innerHTML=table(['实体 / 输入','严格到达','碰撞','低净空','超时','未决','净空 / L'],D.groups.map(k=>{let a=g[k].average;return [k+'　'+names[k[0]]+' / '+names[k[1]],...['strict','collision','low_margin','timeout','unresolved'].map(z=>pct(a[z])),f(a.lo,4)]}));
+ $('sensitivity').textContent='在精确轮廓轨迹的同一状态改用 B 输入，任一命令分量变化超过 0.05 的平均步数占比为 '+keys.map(k=>D.shapes[k]+' '+pct(g[k+k].average.large)).join('，')+'。';
+}
+mode.onchange=stats;stats();
+const stateLabel={strict:'严格到达',collision:'碰撞',timeout:'超时',low_margin:'低净空',unresolved:'未决'};
+for(const [k,c] of Object.entries(D.examples)){
+ const [r,m,sign]=k.split('_');
+ ex.add(new Option(D.shapes[r]+' · '+D.labels[m]+' · '+(sign==='win'?'仅精确成功':'仅外框成功'),k));
+}
+function render(reset=false){
+ const c=D.examples[ex.value], last=c.sides.map(a=>a.n);
+ step.max=Math.max(...last); if(reset)step.value=Math.min(...last);
+ const i=+step.value;
+ $('time').textContent='t = '+f(.15*i);
+ $('duo').innerHTML=c.sides.map((a,j)=>{
+  let h=Math.min(i,a.n), t=h*.15, [x,y,th]=a.path[h], color=j?'#3255ad':'#007466';
+  const W=Math.max(3.4,...c.sides.flatMap(v=>v.path.map(q=>Math.abs(q[0])+.63)));
+  const H=Math.max(2.05,...c.sides.flatMap(v=>v.path.map(q=>Math.abs(q[1])+.63)));
+  let svg='<svg viewBox="'+[-W,-H,W*2,H*2].join(' ')+'" role="img" aria-label="组别 '+a.group+'"><g transform="scale(1 -1)">';
+  for(let n=-13;n<=13;n++)svg+='<path stroke="#dce6eb" stroke-width=".009" d="M'+n/2+' -6.5v13M-6.5 '+n/2+'h13"/>';
+  svg+='<circle cx="-2.5" cy="0" r=".052" fill="#15344a"/><circle cx="2.5" cy="0" r=".30" fill="#dcf3e6" stroke="#449369" stroke-width=".02"/>';
+  for(const [px,py,r,vx,vy] of c.scene.disks){
+    const cy=py+vy*t, cx=px+vx*t;
+    svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+(vy?'#df602b':'#748b9a')+'"/>';
+    if(vy&&Math.abs(cy)>H+r)svg+='<path transform="translate('+cx+' '+(Math.sign(cy)*(H-.16))+') scale(1 '+Math.sign(cy)+')" d="M-.08 0L0 .11L.08 0Z" fill="#df602b"/>';
+    else if(vy)svg+='<path transform="translate('+cx+' '+cy+') scale(1 '+Math.sign(vy)+')" d="M0 -.08V.08L-.05 .02M0 .08L.05 .02" stroke="white" fill="none" stroke-width=".022"/>';
+  }
+  for(const [p,alpha] of [[a.path,.25],[a.path.slice(0,h+1),1]])svg+='<polyline points="'+points(p)+'" fill="none" stroke="'+color+'" stroke-width=".038" opacity="'+alpha+'"/>';
+  svg+='<g transform="translate('+x+' '+y+') rotate('+(th*180/Math.PI)+')">'+body(a.group[0],color,.018)+(j?outline:'')+'<path d="M-.13 0H.27L.17 .08M.27 0L.17 -.08" stroke="white" stroke-width=".036" fill="none"/></g></g></svg>';
+  return '<div class="card"><div class="row"><b>'+a.group+' · '+(j?'输入外框':'输入精确轮廓')+'</b><b class="'+(a.outcome==='strict'?'ok':'bad')+'">'+stateLabel[a.outcome]+'</b></div>'+svg+'<div class="row"><span>全程下界 '+f(a.lo,4)+' L</span><span>'+(h<i?'已定格':'结束时间')+' '+f(.15*a.n)+'</span></div></div>';
+ }).join('');
+ $('caption').textContent='C'+c.seed+' · '+c.key+' · '+c.scene.family+'　该条件与胜负方向共 '+c.count+' 对。';
+}
+ex.onchange=()=>render(true);step.oninput=()=>render();$('prev').onclick=()=>{step.stepDown();render()};$('next').onclick=()=>{step.stepUp();render()};render(true);
+</script></body></html>

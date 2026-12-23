@@ -1,0 +1,16 @@
+{
+  "remote_files": 672,
+  "differences": [
+    {
+      "file": "C113_b13_p_static.json.gz",
+      "run": "B",
+      "state_index": 37,
+      "component": "v",
+      "archive": 0.29565356372298585,
+      "remote": 0.2956535637229858,
+      "archive_hash": "facaff401e0caf013140b5071789e2421ae51b2aa5f8157c35c4b93fed7bc825",
+      "remote_hash": "75306d6c2ebf138d2caa18d14f28bf77945165df77322383e737fd054a5114f0"
+    }
+  ],
+  "scope": "cpeng vs merged archive, includes direct copies and overlapping jobs"
+}

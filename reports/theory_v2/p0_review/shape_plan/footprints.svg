@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 315" role="img" aria-labelledby="title description">
+  <title id="title">Three proposed footprints at the same length and scale</title>
+  <desc id="description">Forward is right. The narrow rectangle is 0.4 L wide. The rear crossbar of the T and the wide rectangle are 0.6 L wide. The red probe is inside only the wide rectangle.</desc>
+  <rect width="960" height="315" rx="16" fill="#f6f9fc"/>
+  <defs>
+    <g id="frame">
+      <rect x="-110" y="-66" width="220" height="132" fill="none" stroke="#7e98ab" stroke-width="1.4" stroke-dasharray="5 4"/>
+      <path d="M-127 0H130M124 -4L131 0L124 4" fill="none" stroke="#35566e" stroke-width="1.6"/>
+      <circle r="4" fill="#173653"/>
+      <circle cx="0" cy="-57.2" r="5.5" fill="#d14130" stroke="white" stroke-width="1.6"/>
+    </g>
+  </defs>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#15334b">
+    <g font-size="18" font-weight="bold">
+      <text x="160" y="36">R · baseline</text>
+      <text x="480" y="36">T · rear crossbar</text>
+      <text x="800" y="36">B · bounding box</text>
+    </g>
+    <g transform="translate(160 136)">
+      <rect x="-110" y="-44" width="220" height="88" stroke="#416483" stroke-width="2" fill="#d6e3f0"/>
+      <use href="#frame"/>
+    </g>
+    <g transform="translate(480 136)">
+      <path d="M-110 -66H-66V-44H110V44H-66V66H-110Z" fill="#b3e6db" stroke="#007a6a" stroke-width="2"/>
+      <use href="#frame"/>
+    </g>
+    <g transform="translate(800 136)">
+      <rect x="-110" y="-66" width="220" height="132" stroke="#3a64aa" stroke-width="2" fill="#c6dcfc"/>
+      <use href="#frame"/>
+    </g>
+    <g font-size="15">
+      <text x="160" y="232">L × 0.40 L</text>
+      <text x="480" y="232">0.20 L × 0.60 L bar</text>
+      <text x="800" y="232">L × 0.60 L</text>
+    </g>
+    <g font-size="15" font-weight="bold">
+      <text x="160" y="257">SDF = +0.06 L</text>
+      <text x="480" y="257">SDF = +0.06 L</text>
+      <text x="800" y="257">SDF = −0.04 L</text>
+    </g>
+    <circle cx="166" cy="291" r="5" fill="#d14130"/>
+    <text x="493" y="296" font-size="14" fill="#405c70">Probe (0, 0.26 L)   ·   Forward is right   ·   Dashed outline shows the same bounding box</text>
+  </g>
+</svg>
