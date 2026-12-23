@@ -1,0 +1,42 @@
+{
+  "continue": false,
+  "result": {
+    "A": {
+      "0": {
+        "strict": 57,
+        "collision": 42,
+        "bc_success_to_collision": 0
+      },
+      "10": {
+        "strict": 59,
+        "collision": 40,
+        "bc_success_to_collision": 0
+      }
+    },
+    "B": {
+      "0": {
+        "strict": 65,
+        "collision": 15,
+        "bc_success_to_collision": 0
+      },
+      "10": {
+        "strict": 79,
+        "collision": 10,
+        "bc_success_to_collision": 1
+      }
+    },
+    "C": {
+      "0": {
+        "strict": 76,
+        "collision": 1,
+        "bc_success_to_collision": 0
+      },
+      "10": {
+        "strict": 100,
+        "collision": 0,
+        "bc_success_to_collision": 0
+      }
+    }
+  },
+  "cases_sha256": "04adb93de711719b069157a17d45afb84fced1e1688801259a772a180d37f87f"
+}

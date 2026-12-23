@@ -1,0 +1,37 @@
+exact_predicted {'episodes': 72, 'strict': 64, 'certified_strict': 34, 'collisions': 7, 'total_steps': 5128, 'uncertified_steps': 487, 'episodes_with_uncertified': 38}
+ticks {'2': 4984, 'scan_only': 144}
+collisions with final command certified 0
+exact_loss {'episodes': 72, 'strict': 65, 'certified_strict': 34, 'collisions': 6, 'total_steps': 5175, 'uncertified_steps': 538, 'episodes_with_uncertified': 38}
+ticks {'2': 3927, '3': 896, '4': 154, '5': 23, '6': 2, 'scan_only': 173}
+collisions with final command certified 0
+exact_jitter {'episodes': 72, 'strict': 62, 'certified_strict': 24, 'collisions': 7, 'total_steps': 5231, 'uncertified_steps': 583, 'episodes_with_uncertified': 48}
+ticks {'2': 5087, 'scan_only': 144}
+collisions with final command certified 0
+exact_repaired {'episodes': 72, 'strict': 64, 'certified_strict': 22, 'collisions': 4, 'total_steps': 5428, 'uncertified_steps': 692, 'episodes_with_uncertified': 50}
+ticks {'2': 4118, '3': 940, '4': 163, '5': 32, '6': 2, 'scan_only': 173}
+collisions with final command certified 0
+position_only {'episodes': 72, 'strict': 64, 'certified_strict': 28, 'collisions': 6, 'total_steps': 5181, 'uncertified_steps': 561, 'episodes_with_uncertified': 44}
+ticks {'2': 5037, 'scan_only': 144}
+collisions with final command certified 0
+position_loss {'episodes': 72, 'strict': 64, 'certified_strict': 30, 'collisions': 6, 'total_steps': 5142, 'uncertified_steps': 489, 'episodes_with_uncertified': 42}
+ticks {'2': 3904, '3': 886, '4': 154, '5': 25, '6': 1, 'scan_only': 172}
+collisions with final command certified 0
+velocity_only {'episodes': 72, 'strict': 63, 'certified_strict': 24, 'collisions': 5, 'total_steps': 5297, 'uncertified_steps': 640, 'episodes_with_uncertified': 48}
+ticks {'2': 5153, 'scan_only': 144}
+collisions with final command certified 0
+velocity_loss {'episodes': 72, 'strict': 64, 'certified_strict': 23, 'collisions': 3, 'total_steps': 5560, 'uncertified_steps': 762, 'episodes_with_uncertified': 49}
+ticks {'2': 4221, '3': 959, '4': 169, '5': 34, '6': 3, 'scan_only': 174}
+collisions with final command certified 0
+exact_predicted to exact_loss (1 to 0, 0 to 1) {'strict': (0, 1), 'certified_strict': (1, 1), 'collision': (1, 0)}
+exact_jitter to exact_repaired (1 to 0, 0 to 1) {'strict': (3, 5), 'certified_strict': (4, 2), 'collision': (5, 2)}
+exact_predicted to exact_jitter (1 to 0, 0 to 1) {'strict': (6, 4), 'certified_strict': (10, 0), 'collision': (4, 4)}
+exact_loss to exact_repaired (1 to 0, 0 to 1) {'strict': (4, 3), 'certified_strict': (12, 0), 'collision': (4, 2)}
+exact_predicted to position_only (1 to 0, 0 to 1) {'strict': (0, 0), 'certified_strict': (7, 1), 'collision': (1, 0)}
+exact_loss to position_loss (1 to 0, 0 to 1) {'strict': (2, 1), 'certified_strict': (5, 1), 'collision': (2, 2)}
+exact_predicted to velocity_only (1 to 0, 0 to 1) {'strict': (2, 1), 'certified_strict': (10, 0), 'collision': (3, 1)}
+exact_loss to velocity_loss (1 to 0, 0 to 1) {'strict': (4, 3), 'certified_strict': (12, 1), 'collision': (3, 0)}
+position_only to exact_jitter (1 to 0, 0 to 1) {'strict': (6, 4), 'certified_strict': (6, 2), 'collision': (3, 4)}
+position_loss to exact_repaired (1 to 0, 0 to 1) {'strict': (4, 4), 'certified_strict': (9, 1), 'collision': (4, 2)}
+velocity_only to exact_jitter (1 to 0, 0 to 1) {'strict': (4, 3), 'certified_strict': (2, 2), 'collision': (1, 3)}
+velocity_loss to exact_repaired (1 to 0, 0 to 1) {'strict': (0, 0), 'certified_strict': (3, 2), 'collision': (1, 2)}
+actual simulator period [s] 0.1 0.1

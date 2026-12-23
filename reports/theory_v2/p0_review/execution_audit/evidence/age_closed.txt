@@ -1,0 +1,6 @@
+Failed to use 'TkAgg' backend: Cannot load backend 'TkAgg' which requires the 'tk' interactive framework, as 'headless' is currently running
+Failed to use 'Qt5Agg' backend: Failed to import any of the following Qt binding modules: PyQt5, PySide2
+nominal {'runn350ema_irsim_dual_v2_passive|B4_delay_loss': {'episodes': 72, 'strict': 66, 'strict_pct': 91.67, 'certified_strict': 23, 'certified_strict_pct': 31.94, 'collisions': 4, 'total_steps': 5358, 's2_steps': 2092, 's2_recovery_steps': 654, 's2_veto_steps': 1467, 'uncertified_steps': 654, 'uncertified_step_pct': 12.206, 'episodes_with_uncertified': 49, 'zero_alt_on_uncertified': 0, 'cert_mismatches': 0}}
+live {'runn350ema_irsim_dual_v2_passive|B4_delay_loss': {'episodes': 72, 'strict': 64, 'strict_pct': 88.89, 'certified_strict': 22, 'certified_strict_pct': 30.56, 'collisions': 4, 'total_steps': 5428, 's2_steps': 2246, 's2_recovery_steps': 693, 's2_veto_steps': 1622, 'uncertified_steps': 692, 'uncertified_step_pct': 12.7487, 'episodes_with_uncertified': 50, 'zero_alt_on_uncertified': 0, 'cert_mismatches': 0}}
+paired collision changes Counter({(0, 0): 67, (1, 1): 3, (0, 1): 1, (1, 0): 1})
+strict changes Counter({(1, 1): 64, (0, 0): 6, (1, 0): 2})

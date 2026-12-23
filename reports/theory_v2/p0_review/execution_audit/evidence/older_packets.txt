@@ -1,0 +1,7 @@
+Failed to use 'TkAgg' backend: Cannot load backend 'TkAgg' which requires the 'tk' interactive framework, as 'headless' is currently running
+Failed to use 'Qt5Agg' backend: Failed to import any of the following Qt binding modules: PyQt5, PySide2
+per-episode match 72 72
+Counter({'steps': 5358, 'age_2': 4073, 'age_3': 922, 'uncert': 654, 'age_None': 173, 'age_4': 157, 'age_5': 31, 'lost_cert': 14, 'gained_cert': 8, 'lost_with_zero': 7, 'age_6': 2})
+affected episodes 12 formerly certified strict 1
+first changed steps [(735000, 'large_fast_weak_brake_long_lag', 'gate_sync', [17, 3, 's2_occ', 0.19348098331792962, 0.19736688541347044, True]), (735000, 'slender_low_turn', 'dyna_barn', [172, 3, 's2_veto_zero_brake', 0.08507352219478742, 0.0958653419720818, False]), (735001, 'large_fast_weak_brake_long_lag', 'fast_cut_in', [18, 3, 's2_veto_zero_steer', 0.10869417865295694, 0.12446347326427111, False]), (735001, 'slender_low_turn', 'dyna_barn', [60, 3, 's2_veto_zero_brake', 0.108762658663837, 0.11150223477631781, False])]
+age distribution among changed Counter({3: 12, 4: 2})

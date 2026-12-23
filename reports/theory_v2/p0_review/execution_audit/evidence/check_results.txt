@@ -1,0 +1,35 @@
+Failed to use 'TkAgg' backend: Cannot load backend 'TkAgg' which requires the 'tk' interactive framework, as 'headless' is currently running
+Failed to use 'Qt5Agg' backend: Failed to import any of the following Qt binding modules: PyQt5, PySide2
+data 2356 146786
+sources, weights, training chains, resets, max logp delta 217 144 24 150891 2.4437904357910156e-05
+development Counter({'episodes': 16200, 'formal': 15552, 'pilot': 648}) steps 1210594 layouts 36 unique hashes 36
+test Counter({'episodes': 27648, 'formal': 27648}) steps 2569263 layouts 144 unique hashes 144
+strict A count 817 PPO-BC [15.19, 4.08, 27.86] by seed [-1.39, 12.5, 28.47, 6.25, -2.08, 48.61, 14.58, 14.58]
+C-A weak_long [23.26, 15.71, 30.64]
+C-A held_minus_seen_mean [-2.43, -8.56, 3.79]
+C-A did_2x2 [0.0, -4.43, 4.6]
+by course bend/slalom/split [17.97, 8.85, 42.97] without slalom [30.47, 19.92, 40.49]
+paired C-only/other-only 304 36
+strict B count 955 PPO-BC [38.02, 26.39, 49.31] by seed [52.08, 45.83, 21.53, 12.5, 60.42, 32.64, 31.25, 47.92]
+C-B weak_long [11.28, 4.86, 17.19]
+C-B held_minus_seen_mean [5.47, 1.3, 9.9]
+C-B did_2x2 [2.69, -2.69, 8.33]
+by course bend/slalom/split [5.99, 28.39, -0.52] without slalom [2.73, -3.91, 9.24]
+paired C-only/other-only 187 57
+strict C count 1085 PPO-BC [37.15, 24.83, 50.69] by seed [70.83, 20.14, 20.83, 38.19, 36.11, 31.25, 27.78, 52.08]
+collision A count 249 PPO-BC [-11.02, -19.18, -2.0] by seed [-10.42, 0.69, -26.39, -19.44, 11.81, -17.36, -15.28, -11.81]
+C-A weak_long [-20.66, -29.6, -13.19]
+C-A held_minus_seen_mean [1.39, -3.56, 6.54]
+C-A did_2x2 [1.74, -2.34, 6.16]
+by course bend/slalom/split [-14.58, -11.2, -36.2] without slalom [-25.39, -35.68, -15.62]
+paired C-only/other-only 10 248
+collision B count 94 PPO-BC [-11.72, -18.4, -6.34] by seed [-7.64, -9.03, -13.89, -9.72, -29.17, -13.19, -4.86, -6.25]
+C-B weak_long [-7.2, -10.76, -3.99]
+C-B held_minus_seen_mean [-5.09, -8.02, -2.58]
+C-B did_2x2 [-2.78, -5.9, 0.17]
+by course bend/slalom/split [-2.08, -15.62, -3.91] without slalom [-2.99, -6.25, -0.13]
+paired C-only/other-only 11 94
+collision C count 11 PPO-BC [-1.04, -2.95, 0.69] by seed [-3.47, -1.39, -0.69, 0.0, 0.0, 1.39, -2.78, -1.39]
+A BC strict -> PPO collision 85
+B BC strict -> PPO collision 23
+C BC strict -> PPO collision 9

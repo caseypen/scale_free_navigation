@@ -1,0 +1,10 @@
+Failed to use 'TkAgg' backend: Cannot load backend 'TkAgg' which requires the 'tk' interactive framework, as 'headless' is currently running
+Failed to use 'Qt5Agg' backend: Failed to import any of the following Qt binding modules: PyQt5, PySide2
+[101, 113, 127, 139, 151, 163, 179, 191] Counter({'n': 144, 'same_outcome': 144, 'same_scene': 144, 'same_exact_trajectory': 144, 'same_fields': 144, 'same_steps': 144, 'same_first_action': 144, 'strict': 100})
+[907] Counter({'n': 648, 'same_outcome': 648, 'same_scene': 648, 'same_fields': 648, 'same_steps': 648, 'same_first_action': 648, 'same_exact_trajectory': 647, 'strict': 436})
+('A', 907, 0) Counter({'n': 108, 'same_outcome': 108, 'same_scene': 108, 'same_exact_trajectory': 108, 'same_fields': 108, 'same_steps': 108, 'same_first_action': 108, 'strict': 57}) []
+('A', 907, 10) Counter({'n': 108, 'same_outcome': 108, 'same_scene': 108, 'same_exact_trajectory': 108, 'same_fields': 108, 'same_steps': 108, 'same_first_action': 108, 'strict': 59}) []
+('B', 907, 0) Counter({'n': 108, 'same_outcome': 108, 'same_scene': 108, 'same_exact_trajectory': 108, 'same_fields': 108, 'same_steps': 108, 'same_first_action': 108, 'strict': 65}) []
+('B', 907, 10) Counter({'n': 108, 'same_outcome': 108, 'same_scene': 108, 'same_exact_trajectory': 108, 'same_fields': 108, 'same_steps': 108, 'same_first_action': 108, 'strict': 79}) []
+('C', 907, 0) Counter({'n': 108, 'same_outcome': 108, 'same_scene': 108, 'same_fields': 108, 'same_steps': 108, 'same_first_action': 108, 'same_exact_trajectory': 107, 'strict': 76}) []
+('C', 907, 10) Counter({'n': 108, 'same_outcome': 108, 'same_scene': 108, 'same_exact_trajectory': 108, 'same_fields': 108, 'same_steps': 108, 'same_first_action': 108, 'strict': 100}) []

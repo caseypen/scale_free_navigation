@@ -1,0 +1,6 @@
+Failed to use 'TkAgg' backend: Cannot load backend 'TkAgg' which requires the 'tk' interactive framework, as 'headless' is currently running
+Failed to use 'Qt5Agg' backend: Failed to import any of the following Qt binding modules: PyQt5, PySide2
+75 gate_slalom 5010081 strong_short timeout max_abs_by_column [0.00000000e+00 0.00000000e+00 0.00000000e+00 2.77555756e-17
+ 0.00000000e+00 0.00000000e+00 0.00000000e+00 0.00000000e+00
+ 0.00000000e+00 0.00000000e+00]
+checked 108

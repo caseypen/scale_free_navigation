@@ -1,17 +1,18 @@
 # Theory V2 P0 理论修复与前三阶段全量实验执行报告
 
-> **日期**：2026-12-22  
-> **执行范围**：已完成理论漏洞与代码修复（P0-2 / 定理 5.1 / 理论文稿收口）、第 0 阶段归因与反事实体检、修复版全量 2,570 局复测、P0-4 速度干预与定理 4 经验覆盖率审计、以及 **P0-3 同源等预算三表征对照（135,798 帧同源数据 × 9 BC + 9×350k PPO × 7,488 局终局评测）**。目前仅余 P0-1 / P0-5 实机标定与真机盲测待硬件接入后执行。
+> **历史报告 · 2026-12-22**　下列第 1–5 节保留早期实验口径。投稿主结果见[更新后的理论图表](scale_free_principle_brief_zh.html#sec5)与[独立审计](p0_review/execution_audit/README.md)。旧 B、旧权重双系统和新 B′ 的纯策略评测请分开引用。
+>
+> **执行范围**：早期理论与代码修订（P0-2 / 定理 5.1 / 理论文稿收口）、第 0 阶段归因与反事实体检、修复版全量 2,570 局复测、P0-4 速度干预与定理 4 经验覆盖率审计、以及 **P0-3 同源等预算三表征对照（135,798 帧同源数据 × 9 BC + 9×350k PPO × 7,488 局终局评测）**。
 
 ---
 
-## 1. 理论与代码漏洞修复总览（已入库并全量单测通过）
+## 1. 前期理论与代码修复记录
 
 | 修复项 | 根因与修复措施 | 代码与验证证据 |
 | :--- | :--- | :--- |
 | **P0-2 Tier-1 时间域与全路径核验缺口** | 1. `_backup_trajectory` 按动作给出可变 `stop_time`，动态障碍下不同动作的终止时刻不同导致旧版 Tier-1 漏检尾段碰撞；<br>2. 现将 Tier-1 及提前剪枝严格限定在**纯静态、无漂移、无共形膨胀、被动备份 `full`、且网格与校验点云完全一致（`grid_obs_matched=True`）**的 6 个前提内，并补全正/倒车不对称刹停时间与残余停止尾段界 $\epsilon_{\text{res}}$；<br>3. 一切动态障碍、共形膨胀（含精确导数上界 `conformal_rate_upper_bound`）、投影备份或 `nav32 ≠ nav_dense` 场景全部直走 `nav_dense` 的 Tier-2 单轨迹精确核验（`verify_candidate_tier2`）；<br>4. S1.5 投影后与 `_apply_occlusion_guard` 遮挡保护修改后的最终指令均纳入同一 Tier-2 核验器，每步输出 `last_trace` 溯源并单列未认证恢复步。 | [representation.py](../../scale_free_nav/representation.py)<br>[field_policy.py](../../scale_free_nav/study/field_policy.py)<br>[vor_network.py](../../scale_free_nav/study/vor_network.py)<br>Astra [tier1.py](p0_review/regression/tier1.py) 四组合（Python/C++ × `full`/`projected_cbf`）全部从旧版误放行变为 `(False, 'reject_tier2')`，`S2` 接管避障；[test_theory_v2.py](../../tests/test_theory_v2.py) 88/88 全绿。 |
 | **定理 5.1 MPPI 代价仿射不变触顶** | `_solve_rc_propess_weights` 原先写死 `lambda_max=50.0`，代价放大 1000× 即触顶失效；现改为代价范围归一化 `c_norm = c_shift / c_max` + 动态扩界对数空间 48 步二分。 | [scale_free_mppi.py](../../scale_free_nav/scale_free_mppi.py)<br>Astra [details.py](p0_review/regression/details.py) 1× 与 1000× 代价缩放后 ESS 精确一致（`2.2000000000000317`）、首项权重 16 位一致（`0.6249870948526051`），单测覆盖 $10^{12}$ 尺度。 |
-| **理论文稿全面收口** | 更新 [scale_free_viability_theory.md](scale_free_viability_theory.md)：统一商空间条件与式 (2.5) 两区制预测；保留命题 3.1 并修正命题 3.2（删除策略族度量熵坍缩到 2D 的过度推论，补充连续/网格动作迁移充分条件并注明粗网格保守性）；更新引理 3.3 / 定理 3.4（分流式静态 Tier-1 + 通用 Tier-2）；定理 3.5 拆分静态安全与限时通行；定理 4 明确区分理想无封顶片段级界与部署封顶经验风险缓冲；修正式 (5.2a/5.2b) 区分静态解析界与有限时域动态闭合界。 | [scale_free_viability_theory.md](scale_free_viability_theory.md) |
+| **理论文稿阶段性修订** | 更新 [scale_free_viability_theory.md](scale_free_viability_theory.md)：统一商空间条件与式 (2.5) 两区制预测；保留命题 3.1 并修正命题 3.2（删除策略族度量熵坍缩到 2D 的过度推论，补充连续/网格动作迁移充分条件并注明粗网格保守性）；更新引理 3.3 / 定理 3.4（分流式静态 Tier-1 + 通用 Tier-2）；定理 3.5 拆分静态安全与限时通行；定理 4 明确区分理想无封顶片段级界与部署封顶经验风险缓冲；修正式 (5.2a/5.2b) 区分静态解析界与有限时域动态闭合界。 | [scale_free_viability_theory.md](scale_free_viability_theory.md) |
 
 ---
 
@@ -123,8 +124,8 @@
 
 ---
 
-## 6. 论文投稿决策与下一步（实机闭环）
+## 6. 投稿结论更新
 
-对照 [P0_zh.md](p0_review/P0_zh.md) 第 1 页与第 9 页的审稿决策标准，目前全部仿真、理论与机制证据已完全达标：
-1. **对 *Nature Machine Intelligence*（学习机制主线）**：P0-3 同源等预算实验提供了无懈可击的跨 3 种子证据——**在纯 S1 层面，DCSVF（C）在 6/7 个轴上以严格正的 95% CI 碾压同参数强 PointNet+未裁剪 `log(Π)`（A）**（组合留出 `+29.2 pp`、6 mm 零样本 `+19.9 pp`、Scout `+17.7 pp`、Limo `+10.4 pp`、超界微车 `+47.2 pp`），并在全部 7 个轴上大幅压低碰撞率（`-26` 至 `-56 pp`）；同时相对纯运动学网格（B）在所有动力学敏感轴显著胜出（`+13` 至 `+18 pp`），干净拆解出“几何动作拉回（A→B）”与“动力学备份拉回（B→C）”两级机制；在完整双系统下，C 进一步在训练外极端 OOD 区显著胜出（`+15.3 pp` / `+26.4 pp` 极弱制动、`+12.5 pp` 超界微车）并将规划调用率降低 24%–69%。
-2. **对 *Science Robotics*（跨尺度系统与实机主线）**：理论漏洞已全部闭环、反事实因果干预（`场` `+25.0 pp` vs `aux` `+0.0 pp`）与式 (2.5) 单调制动预测已验证成立；现在**唯一剩余的临门一脚是 P0-1 离线系统辨识 + P0-5 双平台（6 mm 磁控车 + Limo/Scout，利用调参考速度 $v_{\max}$ 构造同 $\Pi$ 与异 $\Pi$ 两组前瞻盲测）真机验证**。
+纯 S1 主实验采用 8 个配对种子和 27,648 局。留出组合的 PPO 严格到达率为 A 70.92%、B′ 82.90%、C 94.18%。C 相对 B′ 的改善集中在蛇形路线，不能推广为每条路线均受益。
+
+另用旧权重复测方案 A，864 局中按原输入有 670 局全程认证且严格到达。B4 的 Observation age（从采集到使用的时间差）、候选去重、反向队列位移峰值和无认证动作时的处置仍须解决。实机标定暂缓。

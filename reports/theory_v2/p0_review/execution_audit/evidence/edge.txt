@@ -1,0 +1,10 @@
+reference primary (False, 0.051966806039458045, 0.051967233145831654) zero (True, 0.05196743314583165, 0.051967233145831654)
+selected (array([8.e-07, 0.e+00]), False, 'uncertified_min_violation', 's2_uncertified')
+kinematic boundary (array([-5.e-07,  0.e+00]), False, 'uncertified_min_violation', 's2_uncertified')
+head-on full (False, -0.17500000000000002, 0.06863389981249834) static (True, 0.475, 0.06863389981249834)
+compiled primary (False, 0.051966806039458045, 0.051967233145831654) zero (True, 0.05196743314583165, 0.051967233145831654)
+selected (array([8.e-07, 0.e+00]), False, 'uncertified_min_violation', 's2_uncertified')
+kinematic boundary (array([-5.e-07,  0.e+00]), False, 'uncertified_min_violation', 's2_uncertified')
+head-on full (False, -0.17500000000000002, 0.06863389981249834) static (True, 0.475, 0.06863389981249834)
+queue negative (0.0, 0.0, -0.5)
+forward excursion prior reversal 0.125

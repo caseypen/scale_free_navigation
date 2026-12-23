@@ -1,0 +1,7 @@
+Failed to use 'TkAgg' backend: Cannot load backend 'TkAgg' which requires the 'tk' interactive framework, as 'headless' is currently running
+Failed to use 'Qt5Agg' backend: Failed to import any of the following Qt binding modules: PyQt5, PySide2
+test_split passed
+test_clock passed
+test_gae passed
+test_mirror passed
+test_same_action_and_restore passed
