@@ -1,0 +1,166 @@
+bc [('eval_bc.jsonl', 4896), ('zhou_bc.jsonl', 2592)] 7488 distinct episode keys
+dual_v2 fleet_limo n/rep 192 strict/arrival/cr/s2 % [90.1, 90.1, 1.04, 34.8] [89.06, 89.58, 0.0, 33.2] [90.1, 91.15, 0.52, 33.0]
+  C-A clusters 16 delta 0.0 CI [-5.21, 5.21] wins/losses 13 13 seed pp [-6.25, 1.56, 4.69] split pp
+  C-B clusters 16 delta 1.04 CI [-5.21, 7.81] wins/losses 10 8 seed pp [-1.56, 0.0, 4.69] split pp
+pure_s1 fleet_limo n/rep 192 strict/arrival/cr/s2 % [15.62, 16.67, 81.25, 0.0] [15.62, 18.23, 64.06, 0.0] [14.58, 22.92, 67.71, 0.0]
+  C-A clusters 16 delta -1.04 CI [-5.73, 4.69] wins/losses 20 22 seed pp [-3.12, -12.5, 12.5] split pp
+  C-B clusters 16 delta -1.04 CI [-7.29, 5.21] wins/losses 18 20 seed pp [-1.56, 12.5, -14.06] split pp
+dual_v2 fleet_scout n/rep 192 strict/arrival/cr/s2 % [84.38, 84.38, 0.0, 45.1] [83.85, 83.85, 0.0, 40.5] [82.81, 82.81, 0.0, 39.8]
+  C-A clusters 16 delta -1.56 CI [-4.69, 1.04] wins/losses 6 9 seed pp [1.56, -6.25, 0.0] split pp
+  C-B clusters 16 delta -1.04 CI [-5.21, 2.08] wins/losses 5 7 seed pp [-3.12, 0.0, 0.0] split pp
+pure_s1 fleet_scout n/rep 192 strict/arrival/cr/s2 % [15.62, 16.67, 83.33, 0.0] [13.54, 16.15, 39.06, 0.0] [17.71, 19.27, 32.29, 0.0]
+  C-A clusters 16 delta 2.08 CI [-5.21, 9.9] wins/losses 28 24 seed pp [15.62, -10.94, 1.56] split pp
+  C-B clusters 16 delta 4.17 CI [-2.6, 11.46] wins/losses 22 14 seed pp [6.25, 3.12, 3.12] split pp
+dual_v2 ood_extreme_agile n/rep 72 strict/arrival/cr/s2 % [93.06, 100.0, 0.0, 32.4] [94.44, 98.61, 0.0, 24.6] [98.61, 100.0, 0.0, 19.3]
+  C-A clusters 8 delta 5.56 CI [1.39, 9.72] wins/losses 5 1 seed pp [8.33, -4.17, 12.5] split pp
+  C-B clusters 8 delta 4.17 CI [-1.39, 9.72] wins/losses 4 1 seed pp [8.33, 0.0, 4.17] split pp
+pure_s1 ood_extreme_agile n/rep 72 strict/arrival/cr/s2 % [0.0, 0.0, 93.06, 0.0] [8.33, 8.33, 54.17, 0.0] [16.67, 16.67, 27.78, 0.0]
+  C-A clusters 8 delta 16.67 CI [12.5, 20.83] wins/losses 12 0 seed pp [37.5, 12.5, 0.0] split pp
+  C-B clusters 8 delta 8.33 CI [1.39, 15.28] wins/losses 12 6 seed pp [37.5, 4.17, -16.67] split pp
+dual_v2 ood_extreme_weak n/rep 72 strict/arrival/cr/s2 % [76.39, 86.11, 11.11, 55.0] [72.22, 80.56, 15.28, 56.4] [75.0, 88.89, 11.11, 50.0]
+  C-A clusters 8 delta -1.39 CI [-13.89, 13.89] wins/losses 8 9 seed pp [0.0, 12.5, -16.67] split pp
+  C-B clusters 8 delta 2.78 CI [-20.83, 31.94] wins/losses 15 13 seed pp [-4.17, 16.67, -4.17] split pp
+pure_s1 ood_extreme_weak n/rep 72 strict/arrival/cr/s2 % [29.17, 40.28, 52.78, 0.0] [8.33, 12.5, 79.17, 0.0] [11.11, 15.28, 75.0, 0.0]
+  C-A clusters 8 delta -18.06 CI [-30.56, -5.56] wins/losses 4 17 seed pp [-20.83, 8.33, -41.67] split pp
+  C-B clusters 8 delta 2.78 CI [-9.72, 13.89] wins/losses 7 5 seed pp [-8.33, 12.5, 4.17] split pp
+dual_v2 seen_pi n/rep 72 strict/arrival/cr/s2 % [95.83, 100.0, 0.0, 28.3] [100.0, 100.0, 0.0, 33.1] [94.44, 98.61, 1.39, 27.2]
+  C-A clusters 8 delta -1.39 CI [-8.33, 5.56] wins/losses 2 3 seed pp [0.0, -4.17, 0.0] split pp
+  C-B clusters 8 delta -5.56 CI [-11.11, -1.39] wins/losses 0 4 seed pp [-4.17, -8.33, -4.17] split pp
+pure_s1 seen_pi n/rep 72 strict/arrival/cr/s2 % [65.28, 75.0, 25.0, 0.0] [34.72, 55.56, 33.33, 0.0] [44.44, 73.61, 22.22, 0.0]
+  C-A clusters 8 delta -20.83 CI [-41.67, -2.78] wins/losses 5 20 seed pp [-29.17, -25.0, -8.33] split pp
+  C-B clusters 8 delta 9.72 CI [0.0, 20.83] wins/losses 15 8 seed pp [-8.33, 20.83, 16.67] split pp
+dual_v2 unseen_combo n/rep 216 strict/arrival/cr/s2 % [93.06, 97.69, 1.39, 35.0] [87.04, 95.37, 1.39, 39.3] [93.06, 100.0, 0.0, 33.0]
+  C-A clusters 8 delta 0.0 CI [-4.17, 4.17] wins/losses 14 14 seed pp [2.78, -4.17, 1.39] split pp {'large_fast_weak_brake_long_lag': 1.39, 'slender_low_turn': -6.94, 'small_fast_long_lag': 5.56}
+  C-B clusters 8 delta 6.02 CI [1.85, 10.19] wins/losses 25 12 seed pp [1.39, 11.11, 5.56] split pp {'large_fast_weak_brake_long_lag': 1.39, 'slender_low_turn': 6.94, 'small_fast_long_lag': 9.72}
+  B-A clusters 8 delta -6.02 CI [-9.26, -2.78] wins/losses 14 27 seed pp [1.39, -15.28, -4.17] split pp {'large_fast_weak_brake_long_lag': 0.0, 'slender_low_turn': -13.89, 'small_fast_long_lag': -4.17}
+pure_s1 unseen_combo n/rep 216 strict/arrival/cr/s2 % [58.8, 65.74, 32.41, 0.0] [22.69, 45.37, 41.67, 0.0] [33.8, 63.89, 18.52, 0.0]
+  C-A clusters 8 delta -25.0 CI [-37.5, -12.04] wins/losses 22 76 seed pp [-22.22, -20.83, -31.94] split pp {'large_fast_weak_brake_long_lag': -33.33, 'slender_low_turn': -30.56, 'small_fast_long_lag': -11.11}
+  C-B clusters 8 delta 11.11 CI [-0.93, 21.3] wins/losses 44 20 seed pp [4.17, 22.22, 6.94] split pp {'large_fast_weak_brake_long_lag': 15.28, 'slender_low_turn': -4.17, 'small_fast_long_lag': 22.22}
+  B-A clusters 8 delta -36.11 CI [-45.83, -28.24] wins/losses 11 89 seed pp [-26.39, -43.06, -38.89] split pp {'large_fast_weak_brake_long_lag': -48.61, 'slender_low_turn': -26.39, 'small_fast_long_lag': -33.33}
+dual_v2 zhou_magrobot n/rep 432 strict/arrival/cr/s2 % [91.67, 91.67, 1.39, 48.8] [93.29, 93.29, 1.39, 40.4] [90.74, 90.74, 3.24, 43.3]
+  C-A clusters 16 delta -0.93 CI [-3.94, 1.85] wins/losses 13 17 seed pp [0.0, -3.47, 0.69] split pp
+  C-B clusters 16 delta -2.55 CI [-4.86, -0.46] wins/losses 10 21 seed pp [-0.69, -3.47, -3.47] split pp
+pure_s1 zhou_magrobot n/rep 432 strict/arrival/cr/s2 % [12.73, 12.73, 60.42, 0.0] [35.19, 35.19, 46.76, 0.0] [34.03, 34.03, 25.46, 0.0]
+  C-A clusters 16 delta 21.3 CI [15.51, 27.08] wins/losses 111 19 seed pp [27.78, 29.17, 6.94] split pp
+  C-B clusters 16 delta -1.16 CI [-8.8, 6.25] wins/losses 73 78 seed pp [-4.86, 7.64, -6.25] split pp
+matched contrasts 36 mismatches incl summaries []
+ppo [('eval_ppo.jsonl', 5184), ('eval_ppo_fleet.jsonl', 2304)] 7488 distinct episode keys
+dual_v2 fleet_limo n/rep 192 strict/arrival/cr/s2 % [88.02, 88.54, 1.04, 32.1] [91.15, 91.15, 0.0, 31.8] [90.62, 90.62, 0.0, 30.7]
+  C-A clusters 16 delta 2.6 CI [-2.08, 6.77] wins/losses 13 8 seed pp [3.12, 1.56, 3.12] split pp
+  C-B clusters 16 delta -0.52 CI [-3.65, 2.6] wins/losses 7 8 seed pp [3.12, -4.69, 0.0] split pp
+pure_s1 fleet_limo n/rep 192 strict/arrival/cr/s2 % [17.71, 18.23, 81.25, 0.0] [15.1, 15.62, 64.06, 0.0] [28.12, 31.25, 38.02, 0.0]
+  C-A clusters 16 delta 10.42 CI [5.73, 15.1] wins/losses 26 6 seed pp [4.69, 4.69, 21.88] split pp
+  C-B clusters 16 delta 13.02 CI [7.81, 18.23] wins/losses 31 6 seed pp [3.12, 7.81, 28.12] split pp
+dual_v2 fleet_scout n/rep 192 strict/arrival/cr/s2 % [83.85, 83.85, 0.0, 37.2] [82.29, 82.29, 0.0, 41.4] [83.85, 83.85, 0.0, 39.1]
+  C-A clusters 16 delta 0.0 CI [-4.17, 4.17] wins/losses 8 8 seed pp [-1.56, 1.56, 0.0] split pp
+  C-B clusters 16 delta 1.56 CI [-1.56, 4.69] wins/losses 7 4 seed pp [0.0, 1.56, 3.12] split pp
+pure_s1 fleet_scout n/rep 192 strict/arrival/cr/s2 % [21.35, 23.44, 76.56, 0.0] [35.94, 43.23, 23.44, 0.0] [39.06, 49.48, 20.31, 0.0]
+  C-A clusters 16 delta 17.71 CI [8.85, 25.52] wins/losses 48 14 seed pp [46.88, -6.25, 12.5] split pp
+  C-B clusters 16 delta 3.12 CI [-6.25, 10.94] wins/losses 31 25 seed pp [9.38, -6.25, 6.25] split pp
+dual_v2 ood_extreme_agile n/rep 72 strict/arrival/cr/s2 % [86.11, 100.0, 0.0, 34.1] [98.61, 100.0, 0.0, 9.5] [98.61, 100.0, 0.0, 10.6]
+  C-A clusters 8 delta 12.5 CI [4.17, 19.44] wins/losses 10 1 seed pp [25.0, 16.67, -4.17] split pp
+  C-B clusters 8 delta 0.0 CI [0.0, 0.0] wins/losses 0 0 seed pp [0.0, 0.0, 0.0] split pp
+pure_s1 ood_extreme_agile n/rep 72 strict/arrival/cr/s2 % [2.78, 2.78, 70.83, 0.0] [51.39, 55.56, 18.06, 0.0] [50.0, 58.33, 15.28, 0.0]
+  C-A clusters 8 delta 47.22 CI [40.28, 52.78] wins/losses 36 2 seed pp [45.83, 33.33, 62.5] split pp
+  C-B clusters 8 delta -1.39 CI [-5.56, 2.78] wins/losses 9 10 seed pp [-16.67, -12.5, 25.0] split pp
+dual_v2 ood_extreme_weak n/rep 72 strict/arrival/cr/s2 % [79.17, 86.11, 12.5, 55.2] [68.06, 83.33, 12.5, 53.9] [94.44, 98.61, 0.0, 49.1]
+  C-A clusters 8 delta 15.28 CI [0.0, 33.33] wins/losses 13 2 seed pp [20.83, 16.67, 8.33] split pp
+  C-B clusters 8 delta 26.39 CI [11.11, 41.67] wins/losses 23 4 seed pp [33.33, 20.83, 25.0] split pp
+pure_s1 ood_extreme_weak n/rep 72 strict/arrival/cr/s2 % [15.28, 19.44, 76.39, 0.0] [4.17, 6.94, 91.67, 0.0] [9.72, 20.83, 50.0, 0.0]
+  C-A clusters 8 delta -5.56 CI [-16.67, 4.17] wins/losses 6 10 seed pp [0.0, -16.67, 0.0] split pp
+  C-B clusters 8 delta 5.56 CI [-4.17, 13.89] wins/losses 7 3 seed pp [29.17, 0.0, -12.5] split pp
+dual_v2 seen_pi n/rep 72 strict/arrival/cr/s2 % [95.83, 100.0, 0.0, 31.0] [95.83, 100.0, 0.0, 25.5] [98.61, 100.0, 0.0, 21.6]
+  C-A clusters 8 delta 2.78 CI [0.0, 6.94] wins/losses 3 1 seed pp [4.17, 4.17, 0.0] split pp
+  C-B clusters 8 delta 2.78 CI [-2.78, 9.72] wins/losses 3 1 seed pp [4.17, 8.33, -4.17] split pp
+pure_s1 seen_pi n/rep 72 strict/arrival/cr/s2 % [18.06, 22.22, 72.22, 0.0] [38.89, 51.39, 44.44, 0.0] [56.94, 65.28, 19.44, 0.0]
+  C-A clusters 8 delta 38.89 CI [26.39, 50.0] wins/losses 32 4 seed pp [50.0, 37.5, 29.17] split pp
+  C-B clusters 8 delta 18.06 CI [5.56, 30.56] wins/losses 22 9 seed pp [54.17, 16.67, -16.67] split pp
+dual_v2 unseen_combo n/rep 216 strict/arrival/cr/s2 % [91.2, 99.07, 0.0, 37.1] [94.91, 97.69, 0.0, 30.0] [95.83, 98.15, 1.39, 28.4]
+  paired seed x layout percentile sensitivity C A [-3.7  14.81]
+  C-A clusters 8 delta 4.63 CI [-1.85, 12.96] wins/losses 19 9 seed pp [8.33, 4.17, 1.39] split pp {'large_fast_weak_brake_long_lag': 4.17, 'slender_low_turn': 4.17, 'small_fast_long_lag': 5.56}
+  paired seed x layout percentile sensitivity C B [-3.24  5.09]
+  C-B clusters 8 delta 0.93 CI [-0.93, 3.24] wins/losses 11 9 seed pp [2.78, 0.0, 0.0] split pp {'large_fast_weak_brake_long_lag': 4.17, 'slender_low_turn': -2.78, 'small_fast_long_lag': 1.39}
+  B-A clusters 8 delta 3.7 CI [-1.39, 11.57] wins/losses 16 8 seed pp [5.56, 4.17, 1.39] split pp {'large_fast_weak_brake_long_lag': 0.0, 'slender_low_turn': 6.94, 'small_fast_long_lag': 4.17}
+pure_s1 unseen_combo n/rep 216 strict/arrival/cr/s2 % [10.19, 14.35, 81.94, 0.0] [23.61, 37.04, 58.8, 0.0] [39.35, 50.93, 31.02, 0.0]
+  paired seed x layout percentile sensitivity C A [ 9.26 48.61]
+  C-A clusters 8 delta 29.17 CI [13.89, 43.98] wins/losses 73 10 seed pp [22.22, 40.28, 25.0] split pp {'large_fast_weak_brake_long_lag': 25.0, 'slender_low_turn': 25.0, 'small_fast_long_lag': 37.5}
+  paired seed x layout percentile sensitivity C B [-19.44  45.83]
+  C-B clusters 8 delta 15.74 CI [6.48, 25.93] wins/losses 59 25 seed pp [34.72, 34.72, -22.22] split pp {'large_fast_weak_brake_long_lag': 12.5, 'slender_low_turn': 12.5, 'small_fast_long_lag': 22.22}
+  B-A clusters 8 delta 13.43 CI [6.48, 19.44] wins/losses 47 18 seed pp [-12.5, 5.56, 47.22] split pp {'large_fast_weak_brake_long_lag': 12.5, 'slender_low_turn': 12.5, 'small_fast_long_lag': 15.28}
+dual_v2 zhou_magrobot n/rep 432 strict/arrival/cr/s2 % [91.9, 91.9, 2.08, 32.8] [91.67, 91.67, 2.55, 36.7] [91.2, 91.2, 2.31, 34.5]
+  C-A clusters 16 delta -0.69 CI [-2.78, 1.39] wins/losses 12 15 seed pp [-3.47, -0.69, 2.08] split pp
+  C-B clusters 16 delta -0.46 CI [-3.01, 1.85] wins/losses 16 18 seed pp [-0.69, -2.08, 1.39] split pp
+pure_s1 zhou_magrobot n/rep 432 strict/arrival/cr/s2 % [47.92, 47.92, 50.93, 0.0] [51.39, 51.39, 26.39, 0.0] [67.82, 67.82, 15.74, 0.0]
+  C-A clusters 16 delta 19.91 CI [10.19, 28.47] wins/losses 137 51 seed pp [40.28, 0.0, 19.44] split pp
+  C-B clusters 16 delta 16.44 CI [11.57, 21.53] wins/losses 110 39 seed pp [18.75, 2.78, 27.78] split pp
+matched contrasts 42 mismatches incl summaries []
+fleet_final.jsonl 260
+('V2_S1_S15', 'limo') 64 strict old/new 33 33 collisions old/new 2 2 S2% 0.0 median p50 4.525
+('V2_S1_S15', 'scout') 64 strict old/new 31 31 collisions old/new 0 0 S2% 0.0 median p50 5.48
+('V2_S1_S2', 'limo') 64 strict old/new 61 61 collisions old/new 0 1 S2% 26.37 median p50 7.33
+('V2_S1_S2', 'scout') 64 strict old/new 52 54 collisions old/new 0 0 S2% 39.78 median p50 6.21
+('V2_S1_S2', 'official_five') 4 strict old/new 3 3 collisions old/new 0 0 S2% 48.49 median p50 8.57
+irsim_final.jsonl 432
+('V2_S1_S15', 'turns_visible') 72 strict old/new 55 55 collisions old/new 2 2 S2% 0.0 median p50 6.155
+('V2_S1_S15', 'blind_rand_occ') 72 strict old/new 72 72 collisions old/new 0 0 S2% 0.0 median p50 5.5649999999999995
+('V2_S1_S15', 'B4_delay_loss') 72 strict old/new 66 66 collisions old/new 1 1 S2% 0.0 median p50 7.345
+('V2_S1_S2', 'turns_visible') 72 strict old/new 67 61 collisions old/new 1 0 S2% 26.56 median p50 13.225000000000001
+('V2_S1_S2', 'blind_rand_occ') 72 strict old/new 72 72 collisions old/new 0 0 S2% 7.11 median p50 12.465
+('V2_S1_S2', 'B4_delay_loss') 72 strict old/new 69 65 collisions old/new 1 4 S2% 35.07 median p50 13.155
+jackal_final.jsonl 270
+('V2_S1_S15', 'barn') 60 strict old/new 53 53 collisions old/new 0 0 S2% 0.0 median p50 5.82
+('V2_S1_S15', 'dynabarn') 75 strict old/new 45 45 collisions old/new 25 25 S2% 0.0 median p50 5.39
+('V2_S1_S2', 'barn') 60 strict old/new 60 60 collisions old/new 0 0 S2% 2.89 median p50 7.960000000000001
+('V2_S1_S2', 'dynabarn') 75 strict old/new 66 67 collisions old/new 9 8 S2% 11.48 median p50 6.26
+zhou_final.jsonl 1608
+('V2_S1_S15', 'schema3') 100 strict old/new 94 94 collisions old/new 0 0 S2% 0.0 median p50 4.24
+('V2_S1_S15', 'stress') 576 strict old/new 426 429 collisions old/new 53 54 S2% 0.0 median p50 4.94
+('V2_S1_S2', 'schema3') 100 strict old/new 98 100 collisions old/new 0 0 S2% 14.94 median p50 5.5649999999999995
+('V2_S1_S2', 'stress') 576 strict old/new 526 528 collisions old/new 18 15 S2% 35.53 median p50 7.59
+('V2_S1_S2_scanarc', 'stress') 256 strict old/new 224 227 collisions old/new 28 23 S2% 49.98 median p50 9.1
+fleet_stage0.jsonl 640
+('A_analytic_S1_S15', 'limo') 64 strict,collision 18 4 S2%, recovery% 0.0 NA
+('A_analytic_S1_S15', 'scout') 64 strict,collision 3 0 S2%, recovery% 0.0 NA
+('A_analytic_S1_S2', 'limo') 64 strict,collision 56 1 S2%, recovery% 40.76 NA
+('A_analytic_S1_S2', 'scout') 64 strict,collision 53 0 S2%, recovery% 56.77 NA
+('A_runN_S1_S15', 'limo') 64 strict,collision 33 2 S2%, recovery% 0.0 NA
+('A_runN_S1_S15', 'scout') 64 strict,collision 31 0 S2%, recovery% 0.0 NA
+('A_runN_S1_S2', 'limo') 64 strict,collision 61 1 S2%, recovery% 26.37 NA
+('A_runN_S1_S2', 'scout') 64 strict,collision 54 0 S2%, recovery% 39.78 NA
+('A_runN_zero_S1_S2', 'limo') 64 strict,collision 60 1 S2%, recovery% 27.17 NA
+('A_runN_zero_S1_S2', 'scout') 64 strict,collision 56 0 S2%, recovery% 39.1 NA
+irsim_stage0.jsonl 1728
+('A_analytic_S1_S15', 'turns_visible') 72 strict,collision 17 9 S2%, recovery% 0.0 0.0
+('A_analytic_S1_S15', 'blind_rand_occ') 72 strict,collision 71 0 S2%, recovery% 0.0 0.0
+('A_analytic_S1_S15', 'B4_delay_loss') 72 strict,collision 66 5 S2%, recovery% 0.0 0.0
+('A_analytic_S1_S2', 'turns_visible') 72 strict,collision 50 4 S2%, recovery% 37.85 19.87
+('A_analytic_S1_S2', 'blind_rand_occ') 72 strict,collision 72 0 S2%, recovery% 16.16 3.92
+('A_analytic_S1_S2', 'B4_delay_loss') 72 strict,collision 67 3 S2%, recovery% 41.3 32.42
+('A_runN_S1_S15', 'turns_visible') 72 strict,collision 55 2 S2%, recovery% 0.0 0.0
+('A_runN_S1_S15', 'blind_rand_occ') 72 strict,collision 72 0 S2%, recovery% 0.0 0.0
+('A_runN_S1_S15', 'B4_delay_loss') 72 strict,collision 66 1 S2%, recovery% 0.0 0.0
+('A_runN_S1_S2', 'turns_visible') 72 strict,collision 61 0 S2%, recovery% 26.56 16.46
+('A_runN_S1_S2', 'blind_rand_occ') 72 strict,collision 72 0 S2%, recovery% 7.11 2.89
+('A_runN_S1_S2', 'B4_delay_loss') 72 strict,collision 65 4 S2%, recovery% 35.07 26.1
+('C_analytic_zero', 'turns_visible') 72 strict,collision 56 2 S2%, recovery% 36.38 19.08
+('C_analytic_zero', 'turns_tracked') 72 strict,collision 60 1 S2%, recovery% 43.82 20.93
+('C_analytic_proj', 'turns_visible') 72 strict,collision 50 4 S2%, recovery% 37.85 19.87
+('C_analytic_proj', 'turns_tracked') 72 strict,collision 50 3 S2%, recovery% 42.89 21.35
+('C_runN_zero', 'turns_visible') 72 strict,collision 69 0 S2%, recovery% 22.67 10.03
+('C_runN_zero', 'turns_tracked') 72 strict,collision 72 0 S2%, recovery% 28.76 13.14
+('C_runN_proj', 'turns_visible') 72 strict,collision 67 0 S2%, recovery% 21.26 9.83
+('C_runN_proj', 'turns_tracked') 72 strict,collision 68 0 S2%, recovery% 29.87 13.54
+('C_v1_zero', 'turns_visible') 72 strict,collision 66 0 S2%, recovery% 23.07 12.96
+('C_v1_zero', 'turns_tracked') 72 strict,collision 68 0 S2%, recovery% 24.42 11.97
+('C_v1_proj', 'turns_visible') 72 strict,collision 68 1 S2%, recovery% 21.08 10.85
+('C_v1_proj', 'turns_tracked') 72 strict,collision 70 0 S2%, recovery% 26.12 11.92
+Stage 0 field contrasts. Strict percentage points for zero minus projected.
+analytic turns_visible 8.33 [-8.33, 23.61]
+analytic turns_tracked 13.89 [5.56, 22.22]
+analytic tracked minus visible 5.56 [-13.89, 27.78]
+runN turns_visible 2.78 [-2.78, 9.72]
+runN turns_tracked 5.56 [1.39, 11.11]
+runN tracked minus visible 2.78 [-4.17, 9.72]
+v1 turns_visible -2.78 [-11.11, 6.94]
+v1 turns_tracked -2.78 [-9.72, 2.78]
+v1 tracked minus visible 0.0 [-12.5, 12.5]

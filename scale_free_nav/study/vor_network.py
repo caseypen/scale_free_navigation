@@ -32,8 +32,10 @@ from ..representation import Observation
 from ..scale_free_mppi import ScaleFreeModalMPPI, ScaleFreeMPPIConfig
 from .field_policy import (
     _cert_kwargs,
+    _grid_progress_candidates,
     accepts,
     accepts_certified,
+    certify_final_candidate_tier2,
     field_action,
     makes_progress,
     verify_candidate_tier2,
@@ -441,6 +443,8 @@ class UnifiedScaleFreeController:
         self.occ_triggers = 0
         self._last_occ_modified = False
         self.s2_recovery_steps = 0
+        self.s2_veto_interventions = 0
+        self.uncertified_steps = 0
         self.last_trace: dict | None = None
         self.guidance.reset()
         self.tracker.reset()
@@ -490,7 +494,7 @@ class UnifiedScaleFreeController:
 
         u_s1_raw = np.asarray(u_s1, dtype=float).copy()
         cert_kw = _cert_kwargs(self.field_kwargs)
-        cert_kw.setdefault("obs_packet_age", obs_age_star)
+        cert_kw["obs_packet_age"] = float(obs_age_star)
         tier2_kw = {
             k: v for k, v in cert_kw.items()
             if k not in ("clearance_scale", "use_exact_offset", "stall_check")
@@ -783,7 +787,10 @@ class UnifiedScaleFreeController:
                             u_s1 = u_proj
                             physics_ok = True
                             s15_used = True
-                            s15_cert_ok = True
+                            s15_cert_ok = (
+                                self.gate_mode != "magic"
+                                and self.s15_verify_mode in ("full", "tier2_brake")
+                            )
                             self.s15_saves += 1
                         else:
                             self.s15_rej_ode += 1
@@ -821,6 +828,17 @@ class UnifiedScaleFreeController:
                 )
                 occ_mod = bool(self._last_occ_modified)
             src = ("s15_occ" if s15_used else "s1_occ") if occ_mod else ("s15" if s15_used else "s1")
+            if self.gate_mode == "magic":
+                s1_final_ok = False
+                s1_final_reason = "magic_heuristic"
+            elif s15_used and not s15_cert_ok and not occ_mod:
+                s1_final_ok = False
+                s1_final_reason = f"s15_{self.s15_verify_mode}_unverified"
+            else:
+                s1_final_ok = True
+                s1_final_reason = "tier2" if (s15_used or occ_mod) else s1_cert_reason
+            if self.gate_mode != "magic" and not s1_final_ok:
+                self.uncertified_steps += 1
             self.last_trace = {
                 "u_s1_raw": u_s1_raw,
                 "s1_cert_ok": s1_cert_ok,
@@ -835,9 +853,11 @@ class UnifiedScaleFreeController:
                 "u_pre_occ": u_pre_occ,
                 "occ_modified": occ_mod,
                 "u_final": np.asarray(u_s1, dtype=float).copy(),
-                "final_cert_ok": True,
-                "final_cert_reason": "tier2" if (s15_used or occ_mod) else s1_cert_reason,
+                "final_cert_ok": s1_final_ok,
+                "final_cert_reason": s1_final_reason,
                 "final_source": src,
+                "veto_applied": False,
+                "uncertified_event": bool(self.gate_mode != "magic" and not s1_final_ok),
             }
             next_st = drive.step(np.r_[0.0, 0.0, 0.0, nav_dense.velocity], u_s1, dt_star)
             self.tracker.record_execution(False, next_st[3:])
@@ -914,22 +934,50 @@ class UnifiedScaleFreeController:
             occ_mod = bool(self._last_occ_modified)
         s2_clear = bool(plan.get("clear", False))
         s2_recovery = (not s2_clear) or (float(mb_clr) <= 0.0)
+        veto_audit: dict = {
+            "veto_applied": False,
+            "uncertified_event": False,
+        }
         if self.gate_mode != "magic":
-            final_t2_ok, _, _ = verify_candidate_tier2(
-                u,
+            primary_src = "s2_occ" if occ_mod else "s2_certified"
+            cand_pool: list[tuple[str, np.ndarray]] = [(primary_src, u)]
+            if occ_mod:
+                cand_pool.append(("s2_pre_occ", u_s2))
+            for scale in (0.75, 0.50, 0.25):
+                cand_pool.append(
+                    (f"damp_{int(scale * 100)}", np.array([scale * float(u_s2[0]), float(u_s2[1])], dtype=float))
+                )
+            if extra is not None and len(extra) > 0:
+                arr = np.asarray(extra, dtype=float).reshape(-1, 2)
+                order = np.argsort(np.linalg.norm(arr - u_s2[None, :], axis=-1))
+                for idx_k in order[:6]:
+                    cand_pool.append((f"mppi_{int(idx_k)}", arr[idx_k]))
+            cand_pool.extend(
+                _grid_progress_candidates(channels, min_linear_command=min_linear_command, top_k=6)
+            )
+            cand_pool.append(("zero_steer", np.array([0.0, float(u_s2[1])], dtype=float)))
+            cand_pool.append(("zero_brake", np.array([0.0, 0.0], dtype=float)))
+            cand_pool.append(("zero_turn_l", np.array([0.0, 1.0], dtype=float)))
+            cand_pool.append(("zero_turn_r", np.array([0.0, -1.0], dtype=float)))
+            if min_linear_command < -1e-6:
+                cand_pool.append(("rev_brake", np.array([float(min_linear_command), 0.0], dtype=float)))
+            u, final_cert_ok, final_cert_reason, final_source, veto_audit = certify_final_candidate_tier2(
+                cand_pool,
                 nav_dense,
                 drive,
                 fp,
                 min_linear_command=min_linear_command,
                 **tier2_kw,
             )
-            final_cert_ok = bool(final_t2_ok)
-            final_cert_reason = "tier2" if final_t2_ok else "s2_recovery_uncertified"
-            if not final_t2_ok:
+            if veto_audit["veto_applied"]:
+                self.s2_veto_interventions += 1
+            if not final_cert_ok:
+                self.uncertified_steps += 1
                 s2_recovery = True
         else:
-            final_cert_ok = not s2_recovery
-            final_cert_reason = "s2_brake" if final_cert_ok else "s2_recovery"
+            final_cert_ok = False
+            final_cert_reason = "magic_heuristic"
+            final_source = "s2_recovery_magic" if s2_recovery else ("s2_occ_magic" if occ_mod else "s2_magic")
         if s2_recovery:
             self.s2_recovery_steps += 1
         self.last_trace = {
@@ -948,7 +996,8 @@ class UnifiedScaleFreeController:
             "u_final": np.asarray(u, dtype=float).copy(),
             "final_cert_ok": final_cert_ok,
             "final_cert_reason": final_cert_reason,
-            "final_source": "s2_recovery" if s2_recovery else ("s2_occ" if occ_mod else "s2_certified"),
+            "final_source": final_source,
+            **veto_audit,
         }
         next_st = drive.step(np.r_[0.0, 0.0, 0.0, nav_dense.velocity], u, dt_star)
         self.tracker.record_execution(True, next_st[3:])

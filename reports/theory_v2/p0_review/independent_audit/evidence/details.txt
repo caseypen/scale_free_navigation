@@ -1,0 +1,15 @@
+Failed to use 'TkAgg' backend: Cannot load backend 'TkAgg' which requires the 'tk' interactive framework, as 'headless' is currently running
+Failed to use 'Qt5Agg' backend: Failed to import any of the following Qt binding modules: PyQt5, PySide2
+checkpoint s1_rl_350k_ema.pt bda765e84ffb7a75f1b2eae3cbea69a8b1324696167a4c14981f92036d0c6b14
+dataset_v2.npz {'sp': (53318, 4, 11, 11), 'aux': (53318, 15), 'polar': (53318, 4, 64), 'act': (53318, 8, 2), 'dom': (53318,), 'seed': (53318,)}
+IR-SIM test seed intersection 0
+d1_barn_dyna_dr.npz {'sp': (48124, 4, 11, 11), 'aux': (48124, 15), 'polar': (48124, 4, 64), 'act': (48124, 8, 2), 'seed': (48124,)}
+d2_irsim_turns_dr.npz {'sp': (44404, 4, 11, 11), 'aux': (44404, 15), 'polar': (44404, 4, 64), 'act': (44404, 8, 2), 'seed': (44404,)}
+IR-SIM test seed intersection 0
+d3_cross_delay_blind.npz {'sp': (74662, 4, 11, 11), 'aux': (74662, 15), 'polar': (74662, 4, 64), 'act': (74662, 8, 2), 'seed': (74662,)}
+IR-SIM test seed intersection 0
+d4_moving_dr.npz {'sp': (28745, 4, 11, 11), 'aux': (28745, 15), 'polar': (28745, 4, 64), 'act': (28745, 8, 2), 'seed': (28745,)}
+Eq 4.3 radius at t=1 1.1367749999999999 implemented 0.28
+Eq 5.2, dstop, phi, h0, t, closure, physical gap 0.26 0.37279508497187475 0.5 0.4 0.64 0.525
+cost factor 1.0 temperature 1.0196766209239512 ESS 2.2000000000000317 weight of first 0.6249870948526051
+cost factor 1000.0 temperature 1019.6766209239511 ESS 2.2000000000000317 weight of first 0.6249870948526051

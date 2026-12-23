@@ -36,6 +36,7 @@ from .representation import (
     lipschitz_cert_margin,
     lipschitz_constants,
     project_command_cbf,
+    static_delayed_stop_distance,
     viability_field,
 )
 from .scale_free_mppi import ScaleFreeModalMPPI, ScaleFreeMPPIConfig
@@ -79,5 +80,6 @@ __all__ = [
     "resolve_barn_root",
     "sample_capability",
     "sample_universal_capability",
+    "static_delayed_stop_distance",
     "viability_field",
 ]

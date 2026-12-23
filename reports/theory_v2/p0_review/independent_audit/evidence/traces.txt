@@ -1,0 +1,37 @@
+primary 1296 mismatch 0
+A collisions 0
+216 totals {'steps': 16685, 'recovery': 2872, 'rejected_final': 2872, 'returned_rejected': 2872, 's2': 6257} episodes with rejected final 206 strict with rejection / all strict 187 197
+B collisions 0
+216 totals {'steps': 16579, 'recovery': 2482, 'rejected_final': 2482, 'returned_rejected': 2482, 's2': 5149} episodes with rejected final 198 strict with rejection / all strict 187 205
+C collisions 3
+216 totals {'steps': 15850, 'recovery': 2066, 'rejected_final': 2063, 'returned_rejected': 2063, 's2': 4591} episodes with rejected final 198 strict with rejection / all strict 189 207
+check_eval 832 disagreements by axis and field Counter({('zhou_magrobot', 's2_rate'): 128, ('zhou_magrobot', 'outcome'): 70, ('zhou_magrobot', 'arrival'): 54, ('zhou_magrobot', 'strict'): 54, ('zhou_magrobot', 'collision'): 30, ('fleet_scout', 's2_rate'): 9, ('fleet_limo', 's2_rate'): 8, ('fleet_scout', 'outcome'): 1, ('fleet_scout', 'arrival'): 1, ('fleet_scout', 'strict'): 1})
+nonmatch rows 199 first-in-batch for Zhou 3
+changed strict outcomes see grouped replays
+batched 288 disagreements by axis and field Counter({('zhou_magrobot', 's2_rate'): 20, ('zhou_magrobot', 'outcome'): 2, ('zhou_magrobot', 'arrival'): 2, ('zhou_magrobot', 'strict'): 2})
+nonmatch rows 22 first-in-batch for Zhou 3
+changed strict outcomes [('zhou_magrobot|maze|930000|83', 'pure_s1', [0, 1]), ('zhou_magrobot|maze|930009|83', 'pure_s1', [0, 1])]
+fleet_batch 128 disagreements by axis and field Counter({('fleet_scout', 's2_rate'): 9, ('fleet_limo', 's2_rate'): 8, ('fleet_scout', 'outcome'): 1, ('fleet_scout', 'arrival'): 1, ('fleet_scout', 'strict'): 1})
+nonmatch rows 17 first-in-batch for Zhou 0
+changed strict outcomes [('fleet_scout|chicane_trap|960015|83', 'dual_v2', [1, 0])]
+Velocity study 720 summary equal True
+turns_visible
+72 totals {'no_packet': 5351, 'steps': 5351, 's2': 1247, 'recovery': 547, 'rejected_final': 547, 'executed_rejected': 547, 'occ': 1680} episodes with rejected final 64 strict with rejection / all strict 61 69
+policy_only zero strict and CR n 70 0 strict pp,CI (intact - manipulated) -1.39 [-4.17  0.  ]
+policy_only flip strict and CR n 69 0 strict pp,CI (intact - manipulated) 0.0 [-6.94  8.33]
+full_system zero strict and CR n 47 3 strict pp,CI (intact - manipulated) 30.56 [22.22 38.89]
+full_system flip strict and CR n 60 5 strict pp,CI (intact - manipulated) 12.5 [ 0.   26.39]
+B4_delay_loss
+72 totals {'no_packet': 171, 'steps': 4749, 's2': 1959, 'recovery': 1555, 'rejected_final': 1555, 'executed_rejected': 1555, 'occ': 701, 'nominal': 3600, 'older': 978} episodes with rejected final 71 strict with rejection / all strict 68 69
+policy_only zero strict and CR n 68 2 strict pp,CI (intact - manipulated) 1.39 [-2.78  5.56]
+policy_only flip strict and CR n 68 2 strict pp,CI (intact - manipulated) 1.39 [-2.78  5.56]
+full_system zero strict and CR n 50 13 strict pp,CI (intact - manipulated) 26.39 [16.67 34.72]
+full_system flip strict and CR n 49 19 strict pp,CI (intact - manipulated) 27.78 [11.11 43.06]
+coverage group 0 72 Kdt range 0.8933342975891193 1.0749074971985522 actual packet: {'nominal': 3906, 'steps': 4993, 's2': 1805, 'recovery': 660, 'rejected_final': 651, 'executed_rejected': 651, 'occ': 800, 'older': 1059, 'no_packet': 28}
+zero_buf covered and eligible windows [2371 3386] episode count 4
+deployed_cap covered and eligible windows [2757 3386] episode count 5
+uncapped_eq43 covered and eligible windows [3280 3386] episode count 29
+coverage group 2 72 Kdt range 0.8933342975891193 1.0749074971985522 actual packet: {'no_packet': 171, 'steps': 4749, 's2': 1959, 'recovery': 1555, 'rejected_final': 1555, 'executed_rejected': 1555, 'occ': 701, 'nominal': 3600, 'older': 978}
+zero_buf covered and eligible windows [1937 3013] episode count 5
+deployed_cap covered and eligible windows [2229 3013] episode count 5
+uncapped_eq43 covered and eligible windows [2957 3013] episode count 41

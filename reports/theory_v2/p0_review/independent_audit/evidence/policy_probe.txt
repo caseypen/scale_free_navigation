@@ -1,0 +1,15 @@
+Failed to use 'TkAgg' backend: Cannot load backend 'TkAgg' which requires the 'tk' interactive framework, as 'headless' is currently running
+Failed to use 'Qt5Agg' backend: Failed to import any of the following Qt binding modules: PyQt5, PySide2
+A 31 outside clipping band 292 /512 median absolute ratio shift 0.1932
+A 47 outside clipping band 293 /512 median absolute ratio shift 0.1902
+A 83 outside clipping band 281 /512 median absolute ratio shift 0.1796
+B 31 outside clipping band 309 /512 median absolute ratio shift 0.2046
+B 47 outside clipping band 310 /512 median absolute ratio shift 0.1982
+B 83 outside clipping band 302 /512 median absolute ratio shift 0.1979
+C 31 outside clipping band 304 /512 median absolute ratio shift 0.2047
+C 47 outside clipping band 284 /512 median absolute ratio shift 0.1768
+C 83 outside clipping band 293 /512 median absolute ratio shift 0.2006
+mag_nom V, brk, lag, turn, alpha, W/L, dt*, stop* 0.00267 12.624669 0.02225 4.494382 13.483146 0.5 0.0445 0.04273
+limo_nom V, brk, lag, turn, alpha, W/L, dt*, stop* 0.6 0.447222 0.074534 0.429333 0.670833 0.68323 0.186335 1.119255
+limo_matched_b V, brk, lag, turn, alpha, W/L, dt*, stop* 0.112928 12.624669 0.014028 2.281093 3.564207 0.68323 0.035071 0.040847
+zhou_6_model V, brk, lag, turn, alpha, W/L, dt*, stop* 2 3.0 0.333333 2.356194 6.0 0.5 0.066667 0.333333

@@ -150,6 +150,7 @@ def _evaluate_backup_clearances(
     backup_obstacles: Observation,
     backup_model: str,
     *,
+    max_drift: float = 0.0,
     dyn_speed_thresh: float = 0.06,
     dyn_const_buffer: float = 0.0,
     dyn_conformal_q: float = 0.0,
@@ -171,10 +172,14 @@ def _evaluate_backup_clearances(
         if static_mode
         else _dynamic_point_mask(backup_obstacles, dyn_speed_thresh)
     )
+    drift = max(0.0, float(max_drift))
+    has_tube = backup_obstacles.obstacle_tube is not None
     if (
         native.active()
         and footprint.axis_aligned_box is not None
         and backup_model in ("full", "static")
+        and drift == 0.0
+        and not has_tube
     ):
         res = native.field(
             poses,
@@ -209,6 +214,10 @@ def _evaluate_backup_clearances(
         local = np.stack((c * x + s * y, -s * x + c * y), axis=-1)
         distance = footprint.signed_distance(local)
     margins = distance - backup_obstacles.safety_clearance
+    if has_tube:
+        margins = margins - backup_obstacles.obstacle_tube[None, None, :]
+    if drift > 0.0:
+        margins = margins - drift * times[..., None]
     if np.any(is_dyn) and (dyn_const_buffer > 0.0 or dyn_conformal_q > 0.0):
         r_conf = _conformal_radius(
             times,
@@ -785,6 +794,7 @@ def _projected_cbf_backup_rollout(
     proj_hocbf_scale: float = 0.80,
     proj_cbf_margin: float = 0.05,
     proj_weights: tuple[float, float] = (1.0, 0.25),
+    max_drift: float = 0.0,
     intent_clr: np.ndarray | None = None,
     intent_dyn_clr: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray | None, float, float]:
@@ -796,7 +806,13 @@ def _projected_cbf_backup_rollout(
     """
     r_n = len(intent_end_state)
     is_dyn = _dynamic_point_mask(backup_obstacles, dyn_speed_thresh)
-    if native.active() and footprint.axis_aligned_box is not None:
+    drift = max(0.0, float(max_drift))
+    if (
+        native.active()
+        and footprint.axis_aligned_box is not None
+        and drift == 0.0
+        and backup_obstacles.obstacle_tube is None
+    ):
         if intent_clr is None or (split_static_dynamic and intent_dyn_clr is None):
             ic, idc = _evaluate_backup_clearances(
                 intent_poses,
@@ -916,6 +932,7 @@ def _projected_cbf_backup_rollout(
         footprint,
         backup_obstacles,
         "full",
+        max_drift=drift,
         dyn_speed_thresh=dyn_speed_thresh,
         dyn_const_buffer=dyn_const_buffer,
         dyn_conformal_q=dyn_conformal_q,
@@ -1027,13 +1044,16 @@ def viability_field(
     proj_hocbf_scale: float = 0.80,
     proj_cbf_margin: float = 0.05,
     proj_weights: tuple[float, float] = (1.0, 0.25),
+    ideal_motion_on_backup_clock: bool = False,
 ) -> FieldResult:
     """Evaluate 4 (or 5 static/dynamic decoupled) channels on a [v, omega] grid.
 
     The CBF channel evaluates hypothetical velocities. The backup channel
     evaluates sampled actuator motion with a zero command after the intent
     horizon, applying optional dynamic-only constant and 2D conformal expansion
-    tubes (static obstacles receive zero extra inflation).
+    tubes (static obstacles receive zero extra inflation). The P0-3 ablation
+    ideal_motion_on_backup_clock replaces only the clearance trajectory,
+    retaining every timestamp. Its output is not a physical safety check.
     """
     if grid_size < 2 or steps_per_phase < 1:
         raise ValueError("Require at least two grid points and one step per phase")
@@ -1083,7 +1103,14 @@ def viability_field(
         drive, observation.velocity, eff_commands, horizon, steps_per_phase, stop_tolerance,
         terminal_hold=terminal_hold, return_intent_state=True,
     )
-    if backup_model.startswith("kinematic"):
+    if ideal_motion_on_backup_clock:
+        if backup_model != "full":
+            raise ValueError("The matched-clock ablation requires the full model")
+        motion_time = np.minimum(times, horizon)
+        yaw = motion_time * (drive.turn * eff_commands[:, 1])
+        travel = motion_time * eff_commands[:, 0] * np.sinc(yaw / (2 * np.pi))
+        poses = np.stack((travel * np.cos(yaw / 2), travel * np.sin(yaw / 2), yaw), axis=-1)
+    elif backup_model.startswith("kinematic"):
         # Instant acquisition of the command, then instant stop at the horizon.
         sample_time = np.linspace(0, horizon, steps_per_phase + 1)[:, None]
         yaw = sample_time * (drive.turn * eff_commands[:, 1])
@@ -1316,6 +1343,64 @@ def lipschitz_cert_margin(
     return float(tier1_eps), float(tier2_eps)
 
 
+def static_delayed_stop_distance(
+    drive: DimensionlessDrive,
+    v0: float,
+    delay_star: float,
+    *,
+    queue_cmd: float = 1.0,
+    max_drift: float = 0.0,
+    footprint: PolygonFootprint | None = None,
+    dt_sub: float = 0.0,
+) -> tuple[float, float, float]:
+    """Exact straight-line delayed braking distance (corrected Eq. 5.2a).
+
+    Propagates the saturated first-order linear actuator ODE under `queue_cmd`
+    (default +1.0 for worst-case unknown queue) across `delay_star`, yielding the
+    exact activation displacement `x_queue` and activation speed `v_act`, then adds
+    the exact analytical zero-command stopping distance `d_stop(v_act)`.
+    Optional cumulative drift and inter-sample margin are added conservatively.
+    Returns (total_stop_distance, x_queue, v_act).
+    """
+    v_init = float(v0)
+    if v_init < 0.0 or v_init > 1.0 + 1e-12:
+        raise ValueError(f"Expected initial forward normalized speed v0 in [0, 1], got {v0}")
+    tau_d = max(0.0, float(delay_star))
+    cmd = float(np.clip(queue_cmd, -1.0, 1.0))
+    if tau_d > 0.0:
+        v_end, x_q = _actuator_step(
+            np.array([v_init], dtype=float),
+            np.array([cmd], dtype=float),
+            np.array([float(drive.linear_lag)], dtype=float),
+            np.array([float(drive.acceleration)], dtype=float),
+            np.array([float(drive.braking)], dtype=float),
+            np.array([tau_d], dtype=float),
+        )
+        v_act = float(v_end[0])
+        x_queue = float(x_q[0])
+    else:
+        v_act = v_init
+        x_queue = 0.0
+    v_pos = max(0.0, v_act)
+    brk = float(drive.braking)
+    tau_v = float(drive.linear_lag)
+    v_tr = brk * tau_v
+    if v_pos <= v_tr:
+        d_stop = tau_v * v_pos
+    else:
+        d_stop = (v_pos * v_pos + v_tr * v_tr) / (2.0 * brk)
+    total = max(0.0, x_queue) + d_stop
+    drift = max(0.0, float(max_drift))
+    if drift > 0.0:
+        t_brk_eff = float(drive.stop_time(np.array([v_pos, 0.0]), 1e-4)) if v_pos > 1e-4 else 0.0
+        total += drift * (tau_d + t_brk_eff)
+    if float(dt_sub) > 0.0:
+        r_star = float(footprint.circumradius) if footprint is not None else 0.0
+        l_t = 1.0 + drift + r_star * float(drive.turn)
+        total += 0.5 * l_t * float(dt_sub)
+    return float(total), float(x_queue), float(v_act)
+
+
 def backup_clearance_single(
     drive: DimensionlessDrive,
     footprint: PolygonFootprint,
@@ -1327,6 +1412,7 @@ def backup_clearance_single(
     stop_tolerance: float = 0.01,
     terminal_hold: float = 0.5,
     backup_model: str = "full",
+    max_drift: float = 0.0,
     dyn_speed_thresh: float = 0.06,
     dyn_const_buffer: float = 0.0,
     dyn_conformal_q: float = 0.0,
@@ -1370,6 +1456,7 @@ def backup_clearance_single(
         footprint,
         observation,
         eval_model,
+        max_drift=max_drift,
         dyn_speed_thresh=dyn_speed_thresh,
         dyn_const_buffer=dyn_const_buffer,
         dyn_conformal_q=dyn_conformal_q,
@@ -1390,6 +1477,7 @@ def backup_clearance_single(
             footprint,
             observation,
             "full",
+            max_drift=max_drift,
             dyn_speed_thresh=dyn_speed_thresh,
             dyn_const_buffer=dyn_const_buffer,
             dyn_conformal_q=dyn_conformal_q,
@@ -1429,6 +1517,7 @@ def backup_clearance_single(
                 proj_hocbf_scale=proj_hocbf_scale,
                 proj_cbf_margin=proj_cbf_margin,
                 proj_weights=proj_weights,
+                max_drift=max_drift,
                 intent_clr=intent_clr,
             )
             if float(col_clr[0]) > best_clr:

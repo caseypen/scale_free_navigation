@@ -1,0 +1,344 @@
+{
+  "design_sha256": "7b446b75c7205d439a521f3bf51a0986b96add8eb267513e88e32fd1ad489e0b",
+  "historical_primary": {
+    "A": {
+      "bc": {
+        "episodes": 216,
+        "strict": 127,
+        "collision": 70,
+        "course": {
+          "gate_bend": {
+            "episodes": 72,
+            "strict": 22,
+            "collision": 49
+          },
+          "gate_slalom": {
+            "episodes": 72,
+            "strict": 61,
+            "collision": 5
+          },
+          "gate_split": {
+            "episodes": 72,
+            "strict": 44,
+            "collision": 16
+          }
+        },
+        "train_seed": {
+          "31": {
+            "episodes": 72,
+            "strict": 39,
+            "collision": 28
+          },
+          "47": {
+            "episodes": 72,
+            "strict": 47,
+            "collision": 19
+          },
+          "83": {
+            "episodes": 72,
+            "strict": 41,
+            "collision": 23
+          }
+        }
+      },
+      "ppo": {
+        "episodes": 216,
+        "strict": 22,
+        "collision": 177,
+        "course": {
+          "gate_bend": {
+            "episodes": 72,
+            "strict": 0,
+            "collision": 63
+          },
+          "gate_slalom": {
+            "episodes": 72,
+            "strict": 16,
+            "collision": 49
+          },
+          "gate_split": {
+            "episodes": 72,
+            "strict": 6,
+            "collision": 65
+          }
+        },
+        "train_seed": {
+          "31": {
+            "episodes": 72,
+            "strict": 14,
+            "collision": 55
+          },
+          "47": {
+            "episodes": 72,
+            "strict": 3,
+            "collision": 61
+          },
+          "83": {
+            "episodes": 72,
+            "strict": 5,
+            "collision": 61
+          }
+        }
+      },
+      "bc_strict_to_ppo_collision": 101,
+      "bc_strict_to_ppo_strict": 17
+    },
+    "B": {
+      "bc": {
+        "episodes": 216,
+        "strict": 49,
+        "collision": 90,
+        "course": {
+          "gate_bend": {
+            "episodes": 72,
+            "strict": 5,
+            "collision": 46
+          },
+          "gate_slalom": {
+            "episodes": 72,
+            "strict": 25,
+            "collision": 21
+          },
+          "gate_split": {
+            "episodes": 72,
+            "strict": 19,
+            "collision": 23
+          }
+        },
+        "train_seed": {
+          "31": {
+            "episodes": 72,
+            "strict": 20,
+            "collision": 19
+          },
+          "47": {
+            "episodes": 72,
+            "strict": 16,
+            "collision": 37
+          },
+          "83": {
+            "episodes": 72,
+            "strict": 13,
+            "collision": 34
+          }
+        }
+      },
+      "ppo": {
+        "episodes": 216,
+        "strict": 51,
+        "collision": 127,
+        "course": {
+          "gate_bend": {
+            "episodes": 72,
+            "strict": 8,
+            "collision": 47
+          },
+          "gate_slalom": {
+            "episodes": 72,
+            "strict": 24,
+            "collision": 38
+          },
+          "gate_split": {
+            "episodes": 72,
+            "strict": 19,
+            "collision": 42
+          }
+        },
+        "train_seed": {
+          "31": {
+            "episodes": 72,
+            "strict": 5,
+            "collision": 51
+          },
+          "47": {
+            "episodes": 72,
+            "strict": 7,
+            "collision": 53
+          },
+          "83": {
+            "episodes": 72,
+            "strict": 39,
+            "collision": 23
+          }
+        }
+      },
+      "bc_strict_to_ppo_collision": 20,
+      "bc_strict_to_ppo_strict": 16
+    },
+    "C": {
+      "bc": {
+        "episodes": 216,
+        "strict": 73,
+        "collision": 40,
+        "course": {
+          "gate_bend": {
+            "episodes": 72,
+            "strict": 8,
+            "collision": 28
+          },
+          "gate_slalom": {
+            "episodes": 72,
+            "strict": 31,
+            "collision": 6
+          },
+          "gate_split": {
+            "episodes": 72,
+            "strict": 34,
+            "collision": 6
+          }
+        },
+        "train_seed": {
+          "31": {
+            "episodes": 72,
+            "strict": 23,
+            "collision": 16
+          },
+          "47": {
+            "episodes": 72,
+            "strict": 32,
+            "collision": 12
+          },
+          "83": {
+            "episodes": 72,
+            "strict": 18,
+            "collision": 12
+          }
+        }
+      },
+      "ppo": {
+        "episodes": 216,
+        "strict": 85,
+        "collision": 67,
+        "course": {
+          "gate_bend": {
+            "episodes": 72,
+            "strict": 17,
+            "collision": 27
+          },
+          "gate_slalom": {
+            "episodes": 72,
+            "strict": 33,
+            "collision": 21
+          },
+          "gate_split": {
+            "episodes": 72,
+            "strict": 35,
+            "collision": 19
+          }
+        },
+        "train_seed": {
+          "31": {
+            "episodes": 72,
+            "strict": 30,
+            "collision": 25
+          },
+          "47": {
+            "episodes": 72,
+            "strict": 32,
+            "collision": 28
+          },
+          "83": {
+            "episodes": 72,
+            "strict": 23,
+            "collision": 14
+          }
+        }
+      },
+      "bc_strict_to_ppo_collision": 20,
+      "bc_strict_to_ppo_strict": 44
+    },
+    "ppo_C_minus_A": {
+      "by_seed_pp": [
+        22.22,
+        40.28,
+        25.0
+      ],
+      "sample_sd_pp": 9.72
+    },
+    "ppo_C_minus_B": {
+      "by_seed_pp": [
+        34.72,
+        34.72,
+        -22.22
+      ],
+      "sample_sd_pp": 32.88
+    }
+  },
+  "historical_data_against_proposed_split": {
+    "d1_barn_dyna": {
+      "unique_domain_seeds": 639,
+      "kept_frames": 34570,
+      "weak_only": 37,
+      "long_only": 178,
+      "new_holdout_episodes": 19,
+      "new_holdout_kept_frames": 1162
+    },
+    "d2_irsim_turns": {
+      "unique_domain_seeds": 403,
+      "kept_frames": 33402,
+      "weak_only": 94,
+      "long_only": 75,
+      "new_holdout_episodes": 29,
+      "new_holdout_kept_frames": 2532
+    },
+    "d3_cross_delay": {
+      "unique_domain_seeds": 624,
+      "kept_frames": 43173,
+      "weak_only": 122,
+      "long_only": 124,
+      "new_holdout_episodes": 50,
+      "new_holdout_kept_frames": 3376,
+      "min_v_by_course": {
+        "fast_cut_in": {
+          "-1.0": 157
+        },
+        "dyna_barn": {
+          "0.0": 151
+        },
+        "gate_sync": {
+          "-1.0": 160
+        },
+        "blind_rand_occ": {
+          "0.0": 156
+        }
+      }
+    },
+    "d4_moving": {
+      "unique_domain_seeds": 511,
+      "kept_frames": 22218,
+      "weak_only": 34,
+      "long_only": 122,
+      "new_holdout_episodes": 14,
+      "new_holdout_kept_frames": 432
+    }
+  },
+  "budget": {
+    "old_train_elapsed_seconds": [
+      669.58,
+      663.7199999999999,
+      660.75,
+      660.23,
+      642.78,
+      652.54,
+      692.9499999999999,
+      689.4300000000001,
+      691.59
+    ],
+    "old_bc_mirrored_counts_under_default_batch": [
+      0,
+      26,
+      128,
+      102
+    ],
+    "dev_episodes_per_arm_per_checkpoint": 108,
+    "planned_formal_train_runs": 24,
+    "planned_ppo_steps_per_run": 352256,
+    "planned_ppo_steps_total": 8454144,
+    "planned_updates_per_run": 2752,
+    "planned_anchor_draws_per_run": 704512,
+    "planned_primary_cell_episodes_per_arm_per_stage": 1152,
+    "planned_episodes_per_arm_per_stage": 4608,
+    "planned_formal_eval_total": 27648,
+    "serial_training_hours_at_old_mean_excludes_eval_and_pilot": 4.46
+  }
+}

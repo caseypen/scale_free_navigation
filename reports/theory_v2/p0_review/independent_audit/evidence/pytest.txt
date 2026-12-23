@@ -1,0 +1,8 @@
+........................................................................ [ 81%]
+................                                                         [100%]
+=============================== warnings summary ===============================
+../miniconda3/envs/mppi/lib/python3.10/site-packages/_pytest/cacheprovider.py:469
+  /home/pengchen/miniconda3/envs/mppi/lib/python3.10/site-packages/_pytest/cacheprovider.py:469: PytestCacheWarning: cache could not write path /home/pengchen/scale_free_navigation/.pytest_cache/v/cache/nodeids: [Errno 30] Read-only file system: '/home/pengchen/scale_free_navigation/.pytest_cache/v/cache/nodeids'
+    config.cache.set("cache/nodeids", sorted(self.cached_nodeids))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html

@@ -1,0 +1,21 @@
+Failed to use 'TkAgg' backend: Cannot load backend 'TkAgg' which requires the 'tk' interactive framework, as 'headless' is currently running
+Failed to use 'Qt5Agg' backend: Failed to import any of the following Qt binding modules: PyQt5, PySide2
+compiled full decision (False, 'reject_tier2') threshold 0.2396649436872122
+command [0. 0.] B 0.4700749616952624 tier2 threshold 0.09696723314583172 end 1.3
+command [0.08 0.  ] B -0.1655944476339661 tier2 threshold 0.09696723314583172 end 1.723524791782422
+analytic terminal point in body frame 0.3594057010909779 margin -0.16559429890902208
+old probe final {'u_s1_raw': array([0.08, 0.  ]), 's1_cert_ok': False, 's1_cert_reason': 'reject_tier2', 'u_s15': None, 's15_used': False, 's15_cert_ok': False, 'u_s2': array([ 0.48996277, -1.        ]), 's2_used': True, 's2_clear': False, 's2_recovery': True, 'u_pre_occ': array([ 0.48996277, -1.        ]), 'occ_modified': False, 'u_final': array([ 0.48996277, -1.        ]), 'final_cert_ok': False, 'final_cert_reason': 's2_recovery_uncertified', 'final_source': 's2_recovery'}
+first action [ 0.48996277 -1.        ] S1.5 attempts 1 S2 used True
+old probe zero alternative (True, 0.4700749616952624, 0.09696723314583172)
+1000 cap/age numerical slope checks passed
+grid {} (True, 'tier1')
+grid {'grid_obs_matched': False} (False, 'reject_tier2')
+drift=0.2 (True, 0.17499999999999996, 0.05863389981249833) gap if drift toward point at t=1.3 -0.08500000000000005
+cost0 0.0 n 6 eta*n 1.32 ESS 2.0000000000000124 lambda 0.9133419383078812 w0 0.6663550778275096
+cost0 0.0 n 10 eta*n 2.2 ESS 2.2000000000000317 lambda 1.0196766209239512 w0 0.6249870948526051
+cost0 100000000000000.0 n 10 eta*n 2.2 ESS 9.999999999999996 lambda 50.0 w0 0.1
+cost0 0.0 n 6 eta*n 1.32 ESS 3.0 lambda 3e-12 w0 0.3333333333333333
+Eq5.2a 0.4033527772795671 h 0.55 activation 0.15570095773801781 0.930490422619822 total 0.82496051665126 sim 0.8249605166569023
+MagRobot constants 2.0 2.0 STRESS_SUITE [('static', 1.0), ('dynamic', 1.0), ('dynamic_goal', 1.0), ('delay02_dyn', 1.0), ('large_dyn', 1.5), ('scale_9.75mm', 1.625), ('square', 1.0), ('vessel', 1.0), ('maze', 1.0)]
+RunN projected_cbf same as Stage0 True gap [1.531, 1.38, 1.23, 1.085, 0.935] {'n_states': 48, 'F_strong_A_strong': {'mean_u_v': 0.8051, 'mean_abs_u_w': 0.5304, 'mean_clr_on_strong': 0.24, 'mean_clr_on_weak': 0.0587, 't2_pass_on_strong_pct': 95.83, 't2_pass_on_weak_pct': 37.5}, 'F_weak_A_strong': {'mean_u_v': 0.7189, 'mean_abs_u_w': 0.6592, 'mean_clr_on_strong': 0.3331, 'mean_clr_on_weak': 0.2118, 't2_pass_on_strong_pct': 100.0, 't2_pass_on_weak_pct': 62.5}, 'F_strong_A_weak': {'mean_u_v': 0.7106, 'mean_abs_u_w': 0.4258, 'mean_clr_on_strong': 0.2661, 'mean_clr_on_weak': 0.0735, 't2_pass_on_strong_pct': 97.92, 't2_pass_on_weak_pct': 37.5}, 'F_weak_A_weak': {'mean_u_v': 0.6125, 'mean_abs_u_w': 0.598, 'mean_clr_on_strong': 0.3588, 'mean_clr_on_weak': 0.2437, 't2_pass_on_strong_pct': 100.0, 't2_pass_on_weak_pct': 72.92}, 'causal_field_effect_dv': -0.0862, 'causal_aux_effect_dv': -0.0946, 'causal_total_effect_dv': -0.1927, 'causal_field_l2_du': 0.3833, 'causal_aux_l2_du': 0.1784, 'causal_total_l2_du': 0.4315}
+RunN full same as Stage0 False gap [1.534, 1.38, 1.23, 1.084, 1.08] {'n_states': 48, 'F_strong_A_strong': {'mean_u_v': 0.7965, 'mean_abs_u_w': 0.5393, 'mean_clr_on_strong': 0.2489, 'mean_clr_on_weak': 0.0698, 't2_pass_on_strong_pct': 95.83, 't2_pass_on_weak_pct': 39.58}, 'F_weak_A_strong': {'mean_u_v': 0.661, 'mean_abs_u_w': 0.7184, 'mean_clr_on_strong': 0.3491, 'mean_clr_on_weak': 0.2486, 't2_pass_on_strong_pct': 100.0, 't2_pass_on_weak_pct': 72.92}, 'F_strong_A_weak': {'mean_u_v': 0.7018, 'mean_abs_u_w': 0.4328, 'mean_clr_on_strong': 0.2726, 'mean_clr_on_weak': 0.083, 't2_pass_on_strong_pct': 97.92, 't2_pass_on_weak_pct': 37.5}, 'F_weak_A_weak': {'mean_u_v': 0.5575, 'mean_abs_u_w': 0.6406, 'mean_clr_on_strong': 0.3721, 'mean_clr_on_weak': 0.2605, 't2_pass_on_strong_pct': 100.0, 't2_pass_on_weak_pct': 68.75}, 'causal_field_effect_dv': -0.1356, 'causal_aux_effect_dv': -0.0947, 'causal_total_effect_dv': -0.239, 'causal_field_l2_du': 0.4775, 'causal_aux_l2_du': 0.1802, 'causal_total_l2_du': 0.5169}

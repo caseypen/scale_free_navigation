@@ -169,6 +169,7 @@ def verify_candidate_tier2(
         stop_tolerance=stop_tolerance,
         terminal_hold=terminal_hold,
         backup_model=backup_model,
+        max_drift=max_drift,
         dyn_speed_thresh=dyn_speed_thresh,
         dyn_const_buffer=dyn_const_buffer,
         dyn_conformal_q=dyn_conformal_q,
@@ -220,6 +221,180 @@ def verify_candidate_tier2(
     return bool(b_u > tier2_eps_exact), float(b_u), float(tier2_eps_exact)
 
 
+def _grid_progress_candidates(
+    channels: np.ndarray,
+    *,
+    min_linear_command: float = -1.0,
+    top_k: int = 6,
+) -> list[tuple[str, np.ndarray]]:
+    """Extract top progress-maximizing positive-backup-margin actions from the 11x11 field."""
+    backup_ch, prog_ch = channels[2], channels[3]
+    n = len(backup_ch)
+    axis = np.linspace(-1.0, 1.0, n)
+    elig = (axis[:, None] >= float(min_linear_command) - 1e-9) & (backup_ch > 0.0)
+    if not np.any(elig):
+        return []
+    ij = np.argwhere(elig)
+    scores = prog_ch[ij[:, 0], ij[:, 1]]
+    order = np.argsort(-scores)[: int(top_k)]
+    return [
+        (f"grid_{int(r)}_{int(c)}", np.array([float(axis[r]), float(axis[c])], dtype=float))
+        for r, c in ij[order]
+    ]
+
+
+def certify_final_candidate_tier2(
+    candidates: list[tuple[str, np.ndarray]],
+    nav,
+    drive,
+    footprint,
+    *,
+    min_linear_command: float = -1.0,
+    wheel_coupled: bool = False,
+    ackermann_kappa: float | None = None,
+    **tier2_kw,
+) -> tuple[np.ndarray, bool, str, str, dict]:
+    """Final Tier-2 veto arbitrator across an ordered candidate pool.
+
+    Semantics (strict final veto):
+      1. Evaluate the primary candidate (`candidates[0]`) first via exact Tier-2.
+         If it passes, immediately accept it with zero extra overhead.
+      2. If the primary candidate fails, evaluate every deduplicated fallback candidate
+         in priority order (e.g., pre-occlusion action, diverse MPPI candidates closest to
+         primary intent, zero-command brake, pure-turn, reverse brake). The first
+         Tier-2-certified candidate is selected, vetoing the uncertified primary action.
+      3. If NO candidate in the pool is Tier-2-certifiable, select the kinematically
+         feasible candidate with minimum violation (`argmax(margin - required_eps)`),
+         explicitly tagging the step as an uncertified event (`final_cert_ok=False`).
+
+    Returns (u_final, final_cert_ok, final_cert_reason, final_source, audit_dict).
+    """
+    if not candidates:
+        raise ValueError("Require at least one candidate action")
+
+    primary_src, primary_raw = candidates[0]
+    u_primary = np.asarray(primary_raw, dtype=float).reshape(2)
+    p_ok, p_margin, p_eps = verify_candidate_tier2(
+        u_primary,
+        nav,
+        drive,
+        footprint,
+        min_linear_command=min_linear_command,
+        wheel_coupled=wheel_coupled,
+        ackermann_kappa=ackermann_kappa,
+        **tier2_kw,
+    )
+    if p_ok:
+        return (
+            u_primary.copy(),
+            True,
+            "tier2",
+            primary_src,
+            {
+                "veto_applied": False,
+                "primary_source": primary_src,
+                "primary_cert_ok": True,
+                "primary_margin": p_margin,
+                "primary_eps": p_eps,
+                "final_margin": p_margin,
+                "final_eps": p_eps,
+                "n_candidates_checked": 1,
+                "n_candidates_certified": 1,
+                "uncertified_event": False,
+                "rejected_primary_reason": None,
+            },
+        )
+
+    p_feas = _is_kinematically_feasible(
+        u_primary,
+        min_linear_command=min_linear_command,
+        wheel_coupled=wheel_coupled,
+        ackermann_kappa=ackermann_kappa,
+    )
+    p_reason = "reject_tier2" if p_feas else "reject_kinematic"
+    seen: list[np.ndarray] = [u_primary]
+    checked = 1
+    best_u = u_primary.copy()
+    best_src = primary_src
+    best_margin = p_margin
+    best_eps = p_eps
+    best_excess = (p_margin - p_eps) if p_feas else float("-inf")
+    best_feas = p_feas
+
+    for src, raw_cand in candidates[1:]:
+        u_c = np.asarray(raw_cand, dtype=float).reshape(2)
+        if any(float(np.max(np.abs(u_c - s))) < 1e-6 for s in seen):
+            continue
+        if not _is_kinematically_feasible(
+            u_c,
+            min_linear_command=min_linear_command,
+            wheel_coupled=wheel_coupled,
+            ackermann_kappa=ackermann_kappa,
+        ):
+            continue
+        seen.append(u_c)
+        checked += 1
+        c_ok, c_margin, c_eps = verify_candidate_tier2(
+            u_c,
+            nav,
+            drive,
+            footprint,
+            min_linear_command=min_linear_command,
+            wheel_coupled=wheel_coupled,
+            ackermann_kappa=ackermann_kappa,
+            **tier2_kw,
+        )
+        if c_ok:
+            return (
+                u_c.copy(),
+                True,
+                "tier2_veto_fallback",
+                f"s2_veto_{src}",
+                {
+                    "veto_applied": True,
+                    "primary_source": primary_src,
+                    "primary_cert_ok": False,
+                    "primary_margin": p_margin,
+                    "primary_eps": p_eps,
+                    "final_margin": c_margin,
+                    "final_eps": c_eps,
+                    "n_candidates_checked": checked,
+                    "n_candidates_certified": 1,
+                    "uncertified_event": False,
+                    "rejected_primary_reason": p_reason,
+                },
+            )
+        excess = c_margin - c_eps
+        if (not best_feas) or (excess > best_excess):
+            best_u = u_c.copy()
+            best_src = src
+            best_margin = c_margin
+            best_eps = c_eps
+            best_excess = excess
+            best_feas = True
+
+    return (
+        best_u,
+        False,
+        "uncertified_min_violation",
+        "s2_uncertified",
+        {
+            "veto_applied": bool(best_src != primary_src),
+            "primary_source": primary_src,
+            "primary_cert_ok": False,
+            "primary_margin": p_margin,
+            "primary_eps": p_eps,
+            "final_margin": best_margin,
+            "final_eps": best_eps,
+            "n_candidates_checked": checked,
+            "n_candidates_certified": 0,
+            "uncertified_event": True,
+            "rejected_primary_reason": p_reason,
+            "min_violation_source": best_src,
+        },
+    )
+
+
 def accepts_certified(
     channels,
     action,
@@ -237,7 +412,7 @@ def accepts_certified(
     terminal_hold: float = 0.5,
     tier2: bool = True,
     use_exact_offset: bool = True,
-    grid_obs_matched: bool = True,
+    grid_obs_matched: bool = False,
     max_drift: float = 0.0,
     vel_gain: tuple[float, float] = (1.0, 1.0),
     min_linear_command: float = -1.0,
@@ -297,6 +472,7 @@ def accepts_certified(
         bool(grid_obs_matched)
         and (backup_model == "full")
         and (not has_moving_obs)
+        and (nav.obstacle_tube is None)
         and (float(max_drift) == 0.0)
         and (float(dyn_conformal_q) == 0.0)
         and (float(obs_packet_age) == 0.0)
@@ -457,6 +633,9 @@ class FieldGateController:
         self.prev_seq = None
         self.total_steps = 0
         self.s2_triggers = 0
+        self.s2_veto_interventions = 0
+        self.uncertified_steps = 0
+        self.last_trace = None
         if self.proposal is not None:
             self.proposal.reset()
 
@@ -525,6 +704,14 @@ class FieldGateController:
             passed = accepts(full.channels, u, nav_dense, margin=self.margin)
         if passed:
             self.prev_seq = None
+            self.last_trace = {
+                "u_final": np.asarray(u, dtype=float).copy(),
+                "final_cert_ok": bool(self.gate_mode != "magic"),
+                "final_cert_reason": "magic_heuristic" if self.gate_mode == "magic" else "tier1_tier2",
+                "final_source": "s1",
+                "veto_applied": False,
+                "uncertified_event": False,
+            }
             return u, False
         self.s2_triggers += 1
         kw = dict(min_linear_command=min_linear_command, dt_sim_star=dt_star)
@@ -540,4 +727,48 @@ class FieldGateController:
             extra_candidates=plan["candidate_actions"],
             **kw,
         )
+        if self.gate_mode != "magic":
+            tier2_kw = {
+                k: v for k, v in _cert_kwargs(self.field_kwargs).items()
+                if k not in ("clearance_scale", "use_exact_offset", "stall_check")
+            }
+            cands: list[tuple[str, np.ndarray]] = [("s2_primary", u)]
+            for scale in (0.75, 0.50, 0.25):
+                cands.append((f"damp_{int(scale * 100)}", np.array([scale * float(u[0]), float(u[1])], dtype=float)))
+            extra_cands = plan.get("candidate_actions")
+            if extra_cands is not None and len(extra_cands) > 0:
+                arr = np.asarray(extra_cands, dtype=float).reshape(-1, 2)
+                order = np.argsort(np.linalg.norm(arr - u[None, :], axis=-1))
+                for idx_k in order[:6]:
+                    cands.append((f"mppi_{int(idx_k)}", arr[idx_k]))
+            cands.extend(_grid_progress_candidates(channels, min_linear_command=min_linear_command, top_k=6))
+            cands.append(("zero_steer", np.array([0.0, float(u[1])], dtype=float)))
+            cands.append(("zero_brake", np.array([0.0, 0.0], dtype=float)))
+            cands.append(("zero_turn_l", np.array([0.0, 1.0], dtype=float)))
+            cands.append(("zero_turn_r", np.array([0.0, -1.0], dtype=float)))
+            if min_linear_command < -1e-6:
+                cands.append(("rev_brake", np.array([float(min_linear_command), 0.0], dtype=float)))
+            u, cert_ok, cert_reason, final_src, audit = certify_final_candidate_tier2(
+                cands, nav_dense, drive, fp, min_linear_command=min_linear_command, **tier2_kw
+            )
+            if audit["veto_applied"]:
+                self.s2_veto_interventions += 1
+            if not cert_ok:
+                self.uncertified_steps += 1
+            self.last_trace = {
+                "u_final": u.copy(),
+                "final_cert_ok": cert_ok,
+                "final_cert_reason": cert_reason,
+                "final_source": final_src,
+                **audit,
+            }
+        else:
+            self.last_trace = {
+                "u_final": np.asarray(u, dtype=float).copy(),
+                "final_cert_ok": False,
+                "final_cert_reason": "magic_heuristic",
+                "final_source": "s2_magic",
+                "veto_applied": False,
+                "uncertified_event": False,
+            }
         return u, True

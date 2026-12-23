@@ -169,7 +169,7 @@ def test_theorem_3_4_lipschitz_bound_and_certificates():
     fld_open = viability_field(drive, fp, obs_open, grid_size=11, steps_per_phase=12, terminal_hold=0.5)
     ok, reason = accepts_certified(
         fld_open.channels, np.array([0.55, 0.05]), obs_open, drive, fp,
-        backup_raw=fld_open.backup_clearance, tier2=False,
+        backup_raw=fld_open.backup_clearance, grid_obs_matched=True, tier2=False,
     )
     assert ok and reason == "tier1"
 
@@ -177,11 +177,11 @@ def test_theorem_3_4_lipschitz_bound_and_certificates():
     fld_narrow = viability_field(drive, fp, obs_narrow, grid_size=11, steps_per_phase=12, terminal_hold=0.5)
     ok_t1, r_t1 = accepts_certified(
         fld_narrow.channels, np.array([0.55, 0.0]), obs_narrow, drive, fp,
-        backup_raw=fld_narrow.backup_clearance, tier2=False, use_exact_offset=False,
+        backup_raw=fld_narrow.backup_clearance, grid_obs_matched=True, tier2=False, use_exact_offset=False,
     )
     ok_t2, r_t2 = accepts_certified(
         fld_narrow.channels, np.array([0.55, 0.0]), obs_narrow, drive, fp,
-        backup_raw=fld_narrow.backup_clearance, tier2=True, use_exact_offset=False,
+        backup_raw=fld_narrow.backup_clearance, grid_obs_matched=True, tier2=True, use_exact_offset=False,
     )
     assert not ok_t1 and r_t1 == "reject_tier1"
     assert ok_t2 and r_t2 == "tier2"
@@ -880,7 +880,17 @@ def test_p02_tier1_moving_counterexample_rejected_both_backends():
                 assert not ctrl.last_trace["s1_cert_ok"]
                 assert ctrl.last_trace["final_source"] != "s1"
                 assert planned or ctrl.s15_attempts > 0
-                assert not np.allclose(u_out, action, atol=1e-4) or ctrl.last_trace["final_cert_ok"]
+                # Option A strict final veto: because certified fallbacks (e.g. [0,0]) exist,
+                # final_cert_ok MUST be True and independent Tier-2 check on u_out MUST pass!
+                assert ctrl.last_trace["final_cert_ok"] is True
+                assert ctrl.uncertified_steps == 0
+                from scale_free_nav.study.field_policy import verify_candidate_tier2
+                indep_ok, indep_m, indep_e = verify_candidate_tier2(
+                    u_out, nav, drive, body,
+                    backup_model=mode, min_linear_command=0.0,
+                )
+                assert indep_ok and indep_m > indep_e
+                assert not np.allclose(u_out, action, atol=1e-4)
         finally:
             native.disable()
 
@@ -970,8 +980,113 @@ def test_theorem_5_1_exact_cost_affine_invariance():
     np.testing.assert_allclose(w_tie, [1/3, 1/3, 1/3, 0.0, 0.0], atol=1e-12)
 
 
+def test_option_a_safety_veto_drift_default_api_and_eq52a():
+    """Verify all Option-A safety fixes audited by Codex:
+    (1) accepts_certified defaults to grid_obs_matched=False;
+    (2) max_drift propagates cumulatively along backup trajectory nodes (rejects -0.085 drift probe);
+    (3) obstacle_tube is subtracted in Tier-2 backup clearance;
+    (4) corrected Eq. (5.2a) static_delayed_stop_distance matches exact ODE queue acceleration;
+    (5) packet-age override, negative-control tag separation, and uncertifiable min-violation fallback."""
+    from scale_free_nav import static_delayed_stop_distance
+    from scale_free_nav.study.field_policy import (
+        certify_final_candidate_tier2,
+        verify_candidate_tier2,
+    )
+    from scale_free_nav.study.vor_network import UnifiedScaleFreeController
 
+    fp = PolygonFootprint(box(-0.5, -0.25, 0.5, 0.25))
+    drive = DimensionlessDrive(1.0, 4.0, 0.65, 3.0, 0.1, 0.1)
 
+    # (1) Default grid_obs_matched=False catches obstacle missing from coarse field
+    obs_coarse = Observation([[6.0, 0.0]], [0.5, 0.0], [5.0, 0.0], [[0.0, 0.0]], 0.025)
+    obs_dense = Observation([[0.95, 0.0], [6.0, 0.0]], [0.5, 0.0], [5.0, 0.0], [[0.0, 0.0], [0.0, 0.0]], 0.025)
+    fld_c = viability_field(drive, fp, obs_coarse, grid_size=11, steps_per_phase=12, terminal_hold=0.5)
+    ok_def, why_def = accepts_certified(
+        fld_c.channels, np.array([0.8, 0.0]), obs_dense, drive, fp,
+        backup_raw=fld_c.backup_clearance, tier2=True,
+    )
+    assert not ok_def and why_def == "reject_tier2"
 
+    # (2) Cumulative drift propagation rejects Codex's static drift counterexample
+    obs_drift = Observation([[0.7, 0.0]], [0.0, 0.0], [4.0, 0.0], [[0.0, 0.0]], 0.025)
+    ok_d0, m_d0, _ = verify_candidate_tier2(
+        np.zeros(2), obs_drift, drive, fp, max_drift=0.0, horizon=0.8, terminal_hold=0.5,
+    )
+    ok_d2, m_d2, _ = verify_candidate_tier2(
+        np.zeros(2), obs_drift, drive, fp, max_drift=0.2, horizon=0.8, terminal_hold=0.5,
+    )
+    assert ok_d0 and np.isclose(m_d0, 0.175, atol=1e-9)
+    assert (not ok_d2) and np.isclose(m_d2, -0.085, atol=1e-9)
 
+    # (3) obstacle_tube subtracted in Tier-2 and disables Tier-1
+    obs_tube = Observation([[0.7, 0.0]], [0.0, 0.0], [4.0, 0.0], [[0.0, 0.0]], 0.025, obstacle_tube=[0.20])
+    ok_tb, m_tb, _ = verify_candidate_tier2(
+        np.zeros(2), obs_tube, drive, fp, horizon=0.8, terminal_hold=0.5,
+    )
+    assert (not ok_tb) and np.isclose(m_tb, -0.025, atol=1e-9)
 
+    # (4) Corrected Eq. (5.2a) matches exact ODE integration of queued u=+1 over delay=0.2
+    total_d, x_q, v_act = static_delayed_stop_distance(drive, v0=0.5, delay_star=0.2, queue_cmd=1.0)
+    assert np.isclose(v_act, 0.930490422619822, atol=1e-12)
+    assert np.isclose(x_q, 0.15570095773801781, atol=1e-12)
+    assert np.isclose(total_d, 0.82496051665126, atol=1e-11)
+    assert total_d > 0.55  # rejects the h=0.55 counterexample!
+    # Cross-check with fine numerical stepping of DimensionlessDrive.step
+    st = np.array([0.0, 0.0, 0.0, 0.5, 0.0])
+    for _ in range(200):
+        st = drive.step(st, np.array([1.0, 0.0]), 0.001)
+    assert np.isclose(st[0], x_q, atol=1e-9) and np.isclose(st[3], v_act, atol=1e-9)
+    for _ in range(5000):
+        st = drive.step(st, np.array([0.0, 0.0]), 0.001)
+    assert np.isclose(st[0], total_d, atol=1e-9)
+
+    # (5) Uncertifiable surrounded state selects min-violation action & tags uncertified_event=True
+    obs_trap = Observation(
+        [[0.51, 0.0], [-0.51, 0.0], [0.0, 0.26], [0.0, -0.26]],
+        [0.0, 0.0], [4.0, 0.0],
+        [[0.0, 0.0]] * 4, 0.025,
+    )
+    u_mv, ok_mv, why_mv, src_mv, aud_mv = certify_final_candidate_tier2(
+        [("bad_fwd", np.array([1.0, 0.0])), ("zero_brake", np.array([0.0, 0.0]))],
+        obs_trap, drive, fp, min_linear_command=-1.0,
+    )
+    assert (not ok_mv) and why_mv == "uncertified_min_violation" and src_mv == "s2_uncertified"
+    assert aud_mv["uncertified_event"] is True and aud_mv["veto_applied"] is True
+    np.testing.assert_allclose(u_mv, [0.0, 0.0], atol=1e-12)
+
+    # (6) Live obs_age_star overrides pre-filled field_kwargs['obs_packet_age']=0.0; magic not certified
+    class ConstProp:
+        vor_head = None
+        def propose_chunk(self, *args, **kwargs):
+            return np.tile(np.array([0.5, 0.0]), (8, 1)), None
+
+    ctrl_magic = UnifiedScaleFreeController(ConstProp(), gate_mode="magic")
+    fld_o = viability_field(drive, fp, obs_coarse, grid_size=11, steps_per_phase=12, terminal_hold=0.5)
+    ctrl_magic.act(
+        dict(field=fld_o.channels, aux=None), drive, fp, obs_coarse,
+        aspect=0.5, min_linear_command=0.0, prev_u=np.zeros(2), dt_star=0.15,
+    )
+    assert ctrl_magic.last_trace["final_cert_ok"] is False
+    assert ctrl_magic.last_trace["final_cert_reason"] == "magic_heuristic"
+
+    # Non-zero obs_age_star must reach Tier-2 even when field_kwargs sets obs_packet_age=0.0
+    obs_dyn = Observation([[6.0, 0.0]], [0.3, 0.0], [8.0, 0.0], [[-0.5, 0.0]], 0.025)
+    ctrl_age = UnifiedScaleFreeController(
+        ConstProp(), gate_mode="tier1_tier2",
+        field_kwargs={"backup_model": "full", "dyn_conformal_q": 1.0, "obs_packet_age": 0.0},
+        use_s15_projection=False, use_occlusion_guard=False,
+    )
+    fld_d = viability_field(drive, fp, obs_dyn, grid_size=11, steps_per_phase=12, terminal_hold=0.5)
+    ctrl_age.act(
+        dict(field=fld_d.channels, aux=None, grid_obs_matched=True),
+        drive, fp, obs_dyn, aspect=0.5, min_linear_command=0.0, prev_u=np.zeros(2),
+        dt_star=0.15, obs_age_star=0.0,
+    )
+    assert ctrl_age.last_trace["s1_cert_ok"] is True
+    ctrl_age.reset()
+    ctrl_age.act(
+        dict(field=fld_d.channels, aux=None, grid_obs_matched=True),
+        drive, fp, obs_dyn, aspect=0.5, min_linear_command=0.0, prev_u=np.zeros(2),
+        dt_star=0.15, obs_age_star=1.0,
+    )
+    assert ctrl_age.last_trace["s1_cert_ok"] is False

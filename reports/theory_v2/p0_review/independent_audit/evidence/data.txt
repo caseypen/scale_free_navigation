@@ -1,0 +1,33 @@
+ppo_A_s31_ema.pt 71421ccae1700553be1a5513c2386f6f1823fbec2492dcf1807719e730a17231 matches True steps 351232 rollouts 98 BC steps,params,loss 8000 448368 0.03827
+ppo_A_s47_ema.pt 65f0e1c705a67aab1245eb98ce877525a55404f8eaa5bf9e5d484ff3efb8e681 matches True steps 351232 rollouts 98 BC steps,params,loss 8000 448368 0.04756
+ppo_A_s83_ema.pt 9cf108c0a62747ab5abc985d9d4bae4bb57d2d79fb59eb80323263ca39e9b842 matches True steps 351232 rollouts 98 BC steps,params,loss 8000 448368 0.051
+ppo_B_s31_ema.pt 5c861a18366c0c1f656c93289fcb716b6ae9188b850c73194cb689531d773059 matches True steps 351232 rollouts 98 BC steps,params,loss 8000 460332 0.0467
+ppo_B_s47_ema.pt 1d6303571b500754dea17e49c487406d0c2be64d62d18a73d3d716bef38eb39d matches True steps 351232 rollouts 98 BC steps,params,loss 8000 460332 0.05517
+ppo_B_s83_ema.pt 24b64697fe78a5776505f69fdb6434b9c291e8d98157666240058e838b442809 matches False steps 351232 rollouts 98 BC steps,params,loss 8000 460332 0.05825
+ppo_C_s31_ema.pt b7a116fe51a8cf465531b0e8c196142c88cdda22c777deb11f68aa7979fc5fb2 matches True steps 352256 rollouts 86 BC steps,params,loss 8000 460332 0.04311
+ppo_C_s47_ema.pt 31e7e87ad9ee283db7d9c90d39047fa074de138fe0cb76a14a8571800a99e243 matches True steps 352256 rollouts 86 BC steps,params,loss 8000 460332 0.05082
+ppo_C_s83_ema.pt 3dfd6578c7c3ffbefa2cd7f9d2ee1a6655bcf652cb861adcf2e142fd6afdbe03 matches True steps 352256 rollouts 86 BC steps,params,loss 8000 460332 0.05558
+d1_barn_dyna nominal Pi max error 8.261937125553231e-07 episode count 639 range 810000 1040029 numeric seed intersection [930000, 930001, 930002, 930004, 930005, 930006, 930008, 930009, 930010, 930013, 930014, 930015, 960000, 960001, 960002, 960003, 960004, 960005, 960006, 960007, 960008, 960009, 960010, 960011, 960012, 960014, 960015]
+inside entire IR box and holdout 0
+region counts Counter({(): 621, ('small_fast_long_lag',): 10, ('slender_low_turn',): 6, ('slender_low_turn', 'small_fast_long_lag'): 2}) examples [(820007, ('slender_low_turn',)), (820016, ('small_fast_long_lag',)), (820026, ('slender_low_turn', 'small_fast_long_lag'))]
+held rows Counter({('small_fast_long_lag',): 588, ('slender_low_turn',): 341, ('slender_low_turn', 'small_fast_long_lag'): 67})
+N, kept, held ep, held frames, held kept [34730 34570    18   996   994]
+d2_irsim_turns nominal Pi max error 1.8900064002735917e-07 episode count 403 range 820001 820638 numeric seed intersection []
+inside entire IR box and holdout 0
+region counts Counter({(): 403}) examples []
+held rows Counter()
+N, kept, held ep, held frames, held kept [33859 33402     0     0     0]
+d3_cross_delay nominal Pi max error 1.8157174164201706e-07 episode count 624 range 830000 830639 numeric seed intersection []
+inside entire IR box and holdout 0
+region counts Counter({(): 624}) examples []
+held rows Counter()
+N, kept, held ep, held frames, held kept [44504 43173     0     0     0]
+d4_moving nominal Pi max error 6.937999890155311e-07 episode count 511 range 840000 840559 numeric seed intersection []
+inside entire IR box and holdout 0
+region counts Counter({(): 491, ('small_fast_long_lag',): 12, ('slender_low_turn',): 7, ('large_fast_weak_brake_long_lag',): 1}) examples [(840038, ('slender_low_turn',)), (840114, ('small_fast_long_lag',)), (840235, ('small_fast_long_lag',))]
+held rows Counter({('small_fast_long_lag',): 441, ('slender_low_turn',): 370, ('large_fast_weak_brake_long_lag',): 16})
+N, kept, held ep, held frames, held kept [22705 22218    20   827   821]
+total [135798 133363     38   1823   1815]
+large_fast_weak_brake_long_lag change L,V to midpoints Counter({(): 8})
+slender_low_turn change L,V to midpoints Counter({('slender_low_turn',): 8})
+small_fast_long_lag change L,V to midpoints Counter({(): 8})
